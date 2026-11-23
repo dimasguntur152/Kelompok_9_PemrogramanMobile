@@ -40,37 +40,6 @@ export const ProductListItem = ({
   const placeholderIcon =
     CATEGORY_PLACEHOLDER_ICONS[item.category] ?? 'fast-food';
 
-  // Badge styling according to label type
-  const getBadgeStyle = (label) => {
-    if (label === 'FAVORIT!' || label === 'BEST SELLER!') {
-      return {
-        bg: '#FAF0E4',
-        text: '#5A2E1F',
-        border: '#E5D6C5',
-      };
-    }
-    if (label === 'DARK SERIES') {
-      return {
-        bg: '#F8F3EB',
-        text: '#38251D',
-        border: '#E5D6C5',
-      };
-    }
-    if (label === 'LIGHT SERIES') {
-      return {
-        bg: '#FAF0E4',
-        text: '#8B5E3C',
-        border: '#E5D6C5',
-      };
-    }
-    return {
-      bg: colors.primarySoft,
-      text: colors.primary,
-      border: colors.borderLight,
-    };
-  };
-
-  const badgeConfig = item.label ? getBadgeStyle(item.label) : null;
   const hasValidImage = item.image && !imageError;
 
   return (
@@ -81,7 +50,7 @@ export const ProductListItem = ({
       ]}
       accessibilityRole="text"
     >
-      {/* Gambar Menu */}
+      {/* 1. Foto Produk */}
       <View style={styles.imageWrapper}>
         {hasValidImage ? (
           <>
@@ -121,47 +90,22 @@ export const ProductListItem = ({
         )}
       </View>
 
-      {/* Info: nama, badge, harga */}
+      {/* 2. Nama & Harga Produk */}
       <View style={styles.infoCol}>
-        <View style={styles.titleRow}>
-          <Text
-            style={[styles.nameText, !isAvailable && styles.textDisabled]}
-            numberOfLines={2}
-          >
-            {item.name}
-          </Text>
-        </View>
-
-        {/* Badge baris sendiri agar tidak overflow */}
-        {item.label && isAvailable && (
-          <View
-            style={[
-              styles.badge,
-              {
-                backgroundColor: badgeConfig.bg,
-                borderColor: badgeConfig.border,
-              },
-            ]}
-          >
-            <Text style={[styles.badgeText, { color: badgeConfig.text }]}>
-              {item.label}
-            </Text>
-          </View>
-        )}
-
+        <Text
+          style={[styles.nameText, !isAvailable && styles.textDisabled]}
+          numberOfLines={2}
+        >
+          {item.name}
+        </Text>
         <Text
           style={[styles.priceText, !isAvailable && styles.textDisabled]}
         >
           {formatRupiah(item.price)}
         </Text>
-        {item.description ? (
-          <Text style={styles.descriptionText} numberOfLines={2}>
-            {item.description}
-          </Text>
-        ) : null}
       </View>
 
-      {/* Quantity Control: [-] count [+] */}
+      {/* 3. Kontrol Jumlah Pesanan (+ dan -) */}
       <View style={styles.qtyContainer}>
         {isAvailable ? (
           <>
@@ -229,17 +173,17 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     elevation: 2,
     shadowColor: colors.shadowColor,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.07,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
   },
   containerDisabled: {
     opacity: 0.5,
   },
   // ---- Gambar ----
   imageWrapper: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: 14,
     overflow: 'hidden',
     marginRight: 12,
@@ -247,8 +191,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#292524',
   },
   itemImage: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: 14,
   },
   imageHidden: {
@@ -257,8 +201,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
   imagePlaceholder: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -283,43 +227,23 @@ const styles = StyleSheet.create({
   // ---- Info ----
   infoCol: {
     flex: 1,
-    paddingRight: 8,
-  },
-  titleRow: {
-    marginBottom: 2,
+    paddingRight: 10,
+    justifyContent: 'center',
   },
   nameText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: colors.textPrimary,
-    lineHeight: 19,
+    lineHeight: 20,
+    marginBottom: 4,
   },
   textDisabled: {
     color: colors.textMuted,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    marginBottom: 4,
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
   priceText: {
     fontSize: 14,
     fontWeight: '700',
     color: colors.primary,
-  },
-  descriptionText: {
-    fontSize: 11,
-    lineHeight: 15,
-    color: colors.textMuted,
-    marginTop: 3,
   },
   // ---- Quantity ----
   qtyContainer: {

@@ -7,65 +7,32 @@ import {
   TouchableOpacity,
   Image,
   Modal,
-  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
-import {
-  KEDAI_INFO,
-  formatRupiah,
-} from '../../data/mockData';
+import { KEDAI_INFO } from '../../data/mockData';
 
 export const HomeScreen = () => {
-  const {
-    navigateTo,
-    addToCart,
-    removeFromCart,
-    cart,
-    menuData,
-    menuLoading,
-    menuError,
-    menuErrorDetails,
-    loadMenus,
-  } = useApp();
+  const { navigateTo } = useApp();
   const [showStoryModal, setShowStoryModal] = useState(false);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [carouselWidth, setCarouselWidth] = useState(360);
   const carouselScrollRef = useRef(null);
 
-  // 1. Hero Carousel Data (Coffee Cream & Warm Brown)
+  // 1. Tepat 2 Papan Iklan (Banners)
+  // Banner 1: Foto Promosi Tim Kelompok Kedai Tong Djajakarta
+  // Banner 2: Foto Promosi Menu Best Seller (Matcha & Kopi Susu Mantap)
   const banners = [
     {
-      id: 'banner_1',
-      tag: 'MENU TERBAIK',
-      title: 'Kopi dan Makanan Favoritmu',
-      subtitle: 'Pesan lebih mudah dari Kampus 3 UMM',
-      ctaText: 'Pesan Sekarang',
-      bgGradient: '#5A2E1F',
-      accentColor: '#F3E7D6',
-      icon: 'cafe',
+      id: 'banner_team',
+      image: require('../../../assets/banner-team.jpg'),
+      accessibilityLabel: 'Promosi Tim Kelompok Kedai Tong Djajakarta',
     },
     {
-      id: 'banner_2',
-      tag: 'PENGANTARAN CEPAT',
-      title: 'Pesan dari Mana Saja',
-      subtitle: 'Antar langsung ke lokasi kamu di Kampus 3 UMM',
-      ctaText: 'Pesan Sekarang',
-      bgGradient: '#6F3B2A',
-      accentColor: '#F8F3EB',
-      icon: 'bicycle',
-    },
-    {
-      id: 'banner_3',
-      tag: 'TONG FAMILY',
-      title: 'Menu Favorit Tong Family',
-      subtitle: 'Temukan minuman dan makanan favoritmu',
-      ctaText: 'Pesan Sekarang',
-      bgGradient: '#432115',
-      accentColor: '#E5D6C5',
-      icon: 'sparkles',
+      id: 'banner_bestseller',
+      image: require('../../../assets/banner-bestseller.jpg'),
+      accessibilityLabel: 'Promosi Menu Best Seller Kopi Susu Mantap dan Matcha',
     },
   ];
 
@@ -78,22 +45,13 @@ export const HomeScreen = () => {
     { id: 'Lain-lain', name: 'Lain-lain', icon: 'ellipsis-horizontal-circle-outline' },
   ];
 
-  // 3. Curated Popular Drinks dari menuData API
-  // ID '9'  = Kopi Susu Mantap (FAVORIT!)
-  // ID '19' = Matcha (BEST SELLER!)
-  // ID '1'  = Americano
-  // ID '11' = Kopi Susu Legit
-  // ID '13' = Choco Banana
-  const popularItemIds = ['9', '19', '1', '11', '13'];
-  const popularDrinks = menuData.length > 0
-    ? popularItemIds.map((id) => menuData.find((item) => item.id === id)).filter(Boolean)
-    : [];
-
   const handleCategoryPress = (categoryName) => {
     navigateTo('menu', { category: categoryName });
   };
 
   const cardWidth = Math.max(carouselWidth - 32, 280);
+  // Rasio gambar 385 x 257 (1.498) agar foto presisi dan tidak terpotong sembarangan
+  const bannerHeight = Math.round(cardWidth * (257 / 385));
 
   return (
     <ScrollView
@@ -106,7 +64,7 @@ export const HomeScreen = () => {
       }}
     >
       {/* ================================================== */}
-      {/* 1. HERO / BANNER CAROUSEL                          */}
+      {/* 1. HERO / BANNER CAROUSEL (TEPAT 2 PAPAN IKLAN)    */}
       {/* ================================================== */}
       <View style={styles.carouselSection}>
         <ScrollView
@@ -126,49 +84,22 @@ export const HomeScreen = () => {
           }}
           scrollEventThrottle={16}
         >
-          {banners.map((banner, idx) => (
-            <LinearGradient
+          {banners.map((banner) => (
+            <View
               key={banner.id}
-              colors={[banner.bgGradient, colors.primaryDark, '#2E150D']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.bannerCard, { width: cardWidth }]}
+              style={[styles.bannerCard, { width: cardWidth, height: bannerHeight }]}
             >
-              {/* Background watermark icon */}
-              <View style={styles.bannerWatermark}>
-                <Ionicons
-                  name={banner.icon}
-                  size={120}
-                  color="rgba(255, 255, 255, 0.08)"
-                />
-              </View>
-
-              <View style={styles.bannerBody}>
-                <View style={styles.bannerBadgeRow}>
-                  <View style={styles.bannerTagBadge}>
-                    <Text style={styles.bannerTagText}>{banner.tag}</Text>
-                  </View>
-                </View>
-
-                <Text style={styles.bannerTitleText}>{banner.title}</Text>
-                <Text style={styles.bannerSubtitleText}>{banner.subtitle}</Text>
-
-                <TouchableOpacity
-                  style={styles.bannerCtaBtn}
-                  onPress={() => navigateTo('menu')}
-                  activeOpacity={0.85}
-                  accessibilityRole="button"
-                  accessibilityLabel={banner.ctaText}
-                >
-                  <Text style={styles.bannerCtaText}>{banner.ctaText}</Text>
-                  <Ionicons name="arrow-forward" size={14} color={colors.primary} />
-                </TouchableOpacity>
-              </View>
-            </LinearGradient>
+              <Image
+                source={banner.image}
+                style={styles.bannerImage}
+                resizeMode="cover"
+                accessibilityLabel={banner.accessibilityLabel}
+              />
+            </View>
           ))}
         </ScrollView>
 
-        {/* Carousel Pagination Dots */}
+        {/* Carousel Pagination Dots (Tepat 2 Titik) */}
         <View style={styles.dotsRow}>
           {banners.map((_, idx) => (
             <View
@@ -229,174 +160,13 @@ export const HomeScreen = () => {
       </View>
 
       {/* ================================================== */}
-      {/* 3. POPULAR DRINKS / BEST SELLER                    */}
-      {/* ================================================== */}
-      <View style={styles.sectionWrapper}>
-        <View style={styles.sectionHeaderRow}>
-          <View style={styles.sectionTitleLeft}>
-            <View style={styles.sectionAccentBar} />
-            <Text style={styles.sectionTitle}>Popular Drinks</Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => navigateTo('menu')}
-            activeOpacity={0.7}
-            style={styles.seeAllBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Lihat Semua Menu Minuman"
-          >
-            <Text style={styles.seeAllText}>Lihat Semua</Text>
-            <Ionicons name="chevron-forward" size={14} color={colors.primary} />
-          </TouchableOpacity>
-        </View>
-
-        {menuLoading && popularDrinks.length === 0 ? (
-          <View style={styles.popularFeedbackBox}>
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.popularLoadingText}>
-              Memuat data...
-            </Text>
-          </View>
-        ) : menuError && popularDrinks.length === 0 ? (
-          <View style={styles.popularFeedbackBox}>
-            <Ionicons
-              name={
-                menuErrorDetails?.errorType === 'OFFLINE' || menuErrorDetails?.isOffline
-                  ? 'cloud-offline-outline'
-                  : menuErrorDetails?.errorType === 'SERVER_UNREACHABLE'
-                  ? 'cloud-offline'
-                  : 'alert-circle-outline'
-              }
-              size={24}
-              color={colors.primary}
-            />
-            <Text style={styles.popularErrorText}>{menuError}</Text>
-            <TouchableOpacity
-              style={styles.popularRetryBtn}
-              onPress={() => loadMenus()}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="refresh-outline" size={13} color={colors.surface} />
-              <Text style={styles.popularRetryText}>Coba Lagi</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.popularScrollContent}
-          >
-          {popularDrinks.map((item) => {
-            const itemQty = cart[item.id] || 0;
-            const isBestSeller =
-              item.label === 'BEST SELLER!' ||
-              item.label === 'FAVORIT!' ||
-              item.id === 'kopi-9' ||
-              item.id === 'nonkopi-8';
-
-            return (
-              <View key={item.id} style={styles.popularCard}>
-                {/* Card Top: Badge & Beverage Icon */}
-                <View style={styles.popularCardHeader}>
-                  {isBestSeller ? (
-                    <View style={styles.bestSellerBadge}>
-                      <Ionicons
-                        name="flame"
-                        size={11}
-                        color={colors.primaryLight}
-                        style={{ marginRight: 3 }}
-                      />
-                      <Text style={styles.bestSellerBadgeText}>BEST SELLER</Text>
-                    </View>
-                  ) : (
-                    <View style={styles.regularBadge}>
-                      <Text style={styles.regularBadgeText}>REKOMENDASI</Text>
-                    </View>
-                  )}
-
-                  <View style={styles.drinkIconBox}>
-                    <Ionicons
-                      name={item.category === 'Kopi' ? 'cafe' : 'wine'}
-                      size={18}
-                      color={colors.primary}
-                    />
-                  </View>
-                </View>
-
-                {/* Card Body: Name & Price */}
-                <View style={styles.popularCardBody}>
-                  <Text style={styles.popularItemName} numberOfLines={2}>
-                    {item.name}
-                  </Text>
-                  <Text style={styles.popularItemPrice}>
-                    {formatRupiah(item.price)}
-                  </Text>
-                </View>
-
-                {/* Card Footer: Add to Cart Stepper */}
-                <View style={styles.popularCardFooter}>
-                  {itemQty === 0 ? (
-                    <TouchableOpacity
-                      style={styles.addPopularBtn}
-                      onPress={() => addToCart(item.id)}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Tambah ${item.name} ke keranjang`}
-                    >
-                      <Ionicons
-                        name="add"
-                        size={15}
-                        color={colors.surface}
-                        style={{ marginRight: 4 }}
-                      />
-                      <Text style={styles.addPopularText}>Tambah</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <View style={styles.popularQtyControl}>
-                      <TouchableOpacity
-                        style={styles.popularQtyBtn}
-                        onPress={() => removeFromCart(item.id)}
-                        activeOpacity={0.7}
-                        accessibilityLabel={`Kurangi ${item.name}`}
-                      >
-                        <Ionicons
-                          name="remove"
-                          size={14}
-                          color={colors.textPrimary}
-                        />
-                      </TouchableOpacity>
-
-                      <Text style={styles.popularQtyNumber}>{itemQty}</Text>
-
-                      <TouchableOpacity
-                        style={[styles.popularQtyBtn, styles.popularQtyBtnPlus]}
-                        onPress={() => addToCart(item.id)}
-                        activeOpacity={0.7}
-                        accessibilityLabel={`Tambah ${item.name}`}
-                      >
-                        <Ionicons
-                          name="add"
-                          size={14}
-                          color={colors.surface}
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              </View>
-            );
-          })}
-        </ScrollView>
-        )}
-      </View>
-
-      {/* ================================================== */}
-      {/* 4. CERITA PEMILIK / TENTANG KEDAI                  */}
+      {/* 3. CERITA PEMILIK / TENTANG KEDAI                  */}
       {/* ================================================== */}
       <View style={styles.storyCardSection}>
         <View style={styles.sectionHeaderRow}>
           <View style={styles.sectionTitleLeft}>
             <View style={styles.sectionAccentBar} />
-            <Text style={styles.storySectionTitle}>{KEDAI_INFO.storyTitle}</Text>
+            <Text style={styles.storySectionTitle}>Tentang Kedai</Text>
           </View>
         </View>
 
@@ -458,7 +228,13 @@ export const HomeScreen = () => {
             />
           </TouchableOpacity>
 
-          <View style={styles.storyLocationMini}>
+          <TouchableOpacity
+            style={styles.storyLocationMini}
+            onPress={() => navigateTo('lokasi_kedai')}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Buka Peta & Lokasi Kedai"
+          >
             <Ionicons
               name="location-sharp"
               size={14}
@@ -466,9 +242,39 @@ export const HomeScreen = () => {
               style={{ marginRight: 3 }}
             />
             <Text style={styles.storyLocationText}>GKB 2 Basement</Text>
-          </View>
+            <Ionicons
+              name="chevron-forward"
+              size={12}
+              color={colors.primaryLight}
+              style={{ marginLeft: 2 }}
+            />
+          </TouchableOpacity>
         </View>
       </View>
+
+      {/* ================================================== */}
+      {/* 4. LOKASI OUTLET & GEOFENCING QUICK CARD           */}
+      {/* ================================================== */}
+      <TouchableOpacity
+        style={styles.locationBannerCard}
+        onPress={() => navigateTo('lokasi_kedai')}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Buka Peta Lokasi Kedai & Geofencing"
+      >
+        <View style={styles.locationBannerLeft}>
+          <View style={styles.locationBannerIconBox}>
+            <Ionicons name="map" size={22} color={colors.textInverse} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.locationBannerTitle}>Lokasi Kedai & Peta LBS</Text>
+            <Text style={styles.locationBannerSubtitle}>
+              Pantau koordinat GPS, peta outlet GKB 2 & Geofencing
+            </Text>
+          </View>
+        </View>
+        <Ionicons name="arrow-forward-circle" size={24} color={colors.primary} />
+      </TouchableOpacity>
 
       {/* Modal Detail Informasi Cerita Owner */}
       <Modal
@@ -480,7 +286,7 @@ export const HomeScreen = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{KEDAI_INFO.storyTitle}</Text>
+              <Text style={styles.modalTitle}>Tentang Kedai</Text>
               <TouchableOpacity
                 onPress={() => setShowStoryModal(false)}
                 style={styles.closeBtn}
@@ -562,7 +368,7 @@ const styles = StyleSheet.create({
 
   // Carousel Styles
   carouselSection: {
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 12,
   },
   carouselScrollContent: {
@@ -570,77 +376,20 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   bannerCard: {
-    height: 168,
-    borderRadius: 18,
-    padding: 18,
-    justifyContent: 'space-between',
+    borderRadius: 16,
     overflow: 'hidden',
-    position: 'relative',
+    backgroundColor: colors.surface,
     elevation: 3,
     shadowColor: colors.shadowColor,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
   },
-  bannerWatermark: {
-    position: 'absolute',
-    right: -10,
-    bottom: -15,
-    zIndex: 0,
-  },
-  bannerBody: {
-    flex: 1,
-    justifyContent: 'space-between',
-    zIndex: 1,
-  },
-  bannerBadgeRow: {
-    flexDirection: 'row',
-  },
-  bannerTagBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
-  },
-  bannerTagText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  bannerTitleText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    marginTop: 6,
-    lineHeight: 22,
-  },
-  bannerSubtitleText: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2,
-    lineHeight: 16,
-  },
-  bannerCtaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    elevation: 2,
-  },
-  bannerCtaText: {
-    color: colors.primary,
-    fontSize: 12,
-    fontWeight: '700',
-    marginRight: 4,
+  bannerImage: {
+    width: '100%',
+    height: '100%',
   },
   dotsRow: {
     flexDirection: 'row',
@@ -664,7 +413,7 @@ const styles = StyleSheet.create({
 
   // Section Headers
   sectionWrapper: {
-    marginTop: 16,
+    marginTop: 14,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
@@ -738,127 +487,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textPrimary,
     textAlign: 'center',
-  },
-
-  // Popular Drinks Styles
-  popularScrollContent: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-  popularCard: {
-    width: 164,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    justifyContent: 'space-between',
-    elevation: 2,
-    shadowColor: colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-  },
-  popularCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  bestSellerBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FAF0E4',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#E5D6C5',
-  },
-  bestSellerBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#5A2E1F',
-    letterSpacing: 0.2,
-  },
-  regularBadge: {
-    backgroundColor: '#F8F3EB',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#E5D6C5',
-  },
-  regularBadgeText: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#8A776B',
-  },
-  drinkIconBox: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  popularCardBody: {
-    marginBottom: 12,
-  },
-  popularItemName: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    minHeight: 34,
-    lineHeight: 17,
-  },
-  popularItemPrice: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.primary,
-    marginTop: 4,
-  },
-  popularCardFooter: {
-    marginTop: 'auto',
-  },
-  addPopularBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  addPopularText: {
-    color: colors.surface,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  popularQtyControl: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.background,
-    borderRadius: 8,
-    padding: 2,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  popularQtyBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 6,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  popularQtyBtnPlus: {
-    backgroundColor: colors.primary,
-  },
-  popularQtyNumber: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textPrimary,
   },
 
   // Owner Story Styles
@@ -965,6 +593,53 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.textMuted,
+  },
+
+  // Location Quick Banner Card
+  locationBannerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    padding: 16,
+    marginHorizontal: 16,
+    marginTop: 14,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    elevation: 2,
+    shadowColor: colors.shadowColor,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+  },
+  locationBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: 10,
+  },
+  locationBannerIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  locationBannerTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  locationBannerSubtitle: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    lineHeight: 16,
+    marginTop: 2,
   },
 
   // Modal Styles
@@ -1076,43 +751,6 @@ const styles = StyleSheet.create({
   },
   modalCloseActionText: {
     fontSize: 14,
-    fontWeight: '700',
-    color: colors.surface,
-  },
-  popularFeedbackBox: {
-    padding: 20,
-    marginHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  popularLoadingText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    fontWeight: '500',
-  },
-  popularErrorText: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  popularRetryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 8,
-    marginTop: 4,
-  },
-  popularRetryText: {
-    fontSize: 12,
     fontWeight: '700',
     color: colors.surface,
   },

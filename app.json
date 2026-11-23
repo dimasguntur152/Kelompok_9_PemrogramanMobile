@@ -34,6 +34,13 @@
         {
           "cameraPermission": "Izinkan Kedai Tong Djajakarta mengakses kamera untuk mengambil foto profil."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Izinkan Kedai Tong Djajakarta mengakses lokasi Anda untuk memeriksa jarak dan status geofencing ke outlet kedai.",
+          "locationWhenInUsePermission": "Izinkan Kedai Tong Djajakarta mengakses lokasi Anda untuk memeriksa jarak dan status geofencing ke outlet kedai."
+        }
       ]
     ]
   }

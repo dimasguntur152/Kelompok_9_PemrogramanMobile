@@ -18,7 +18,7 @@ export const Header = ({
   isHomeHeader = false,
   rightAction,
 }) => {
-  const { goBack } = useApp();
+  const { goBack, navigateTo } = useApp();
 
   if (isHomeHeader) {
     return (
@@ -30,18 +30,44 @@ export const Header = ({
             resizeMode="contain"
             accessibilityLabel="Logo Kedai Tong Djajakarta"
           />
-          <View style={styles.homeTitleContainer}>
+          <TouchableOpacity
+            style={styles.homeTitleContainer}
+            onPress={() => navigateTo('lokasi_kedai')}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Buka Peta & Lokasi Kedai"
+          >
             <Text style={styles.brandTitleText}>Kedai Tong Djajakarta</Text>
-            <Text style={styles.brandSubtitleText}>
-              Kampus 3 UMM • GKB 2 Basement
-            </Text>
-          </View>
+            <View style={styles.headerLocationRow}>
+              <Ionicons
+                name="location-sharp"
+                size={11}
+                color={colors.primary}
+                style={{ marginRight: 3 }}
+              />
+              <Text style={styles.brandSubtitleText}>
+                Kampus 3 UMM • GKB 2 Basement
+              </Text>
+              <Ionicons
+                name="chevron-forward"
+                size={11}
+                color={colors.primaryLight}
+                style={{ marginLeft: 2 }}
+              />
+            </View>
+          </TouchableOpacity>
         </View>
 
-        <View style={styles.badgeContainer}>
+        <TouchableOpacity
+          style={styles.badgeContainer}
+          onPress={() => navigateTo('lokasi_kedai')}
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          accessibilityLabel="Buka Lokasi Kedai"
+        >
           <View style={styles.badgeDot} />
           <Text style={styles.badgeText}>Kedai Buka</Text>
-        </View>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -122,6 +148,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '500',
     color: colors.textMuted,
+    marginTop: 1,
+  },
+  headerLocationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginTop: 1,
   },
   badgeContainer: {

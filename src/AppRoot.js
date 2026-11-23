@@ -30,6 +30,7 @@ import { OrderChatScreen } from './screens/customer/OrderChatScreen';
 import { OrderFinishedScreen } from './screens/customer/OrderFinishedScreen';
 import { ActivityScreen } from './screens/customer/ActivityScreen';
 import { ProfileScreen } from './screens/customer/ProfileScreen';
+import { LocationScreen } from './screens/customer/LocationScreen';
 
 import { colors } from './theme/colors';
 
@@ -179,6 +180,15 @@ export const AppRoot = () => {
           showHeader: true,
           showBottomTab: false,
           Component: OrderFinishedScreen,
+        };
+      case 'lokasi_kedai':
+        return {
+          title: 'Lokasi Kedai',
+          subtitle: 'GPS, Peta & Geofencing Outlet',
+          showBack: true,
+          showHeader: true,
+          showBottomTab: true,
+          Component: LocationScreen,
         };
       default:
         return {

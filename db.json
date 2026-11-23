@@ -443,6 +443,14 @@
       "role": "Civitas Akademika • Kampus 3 UMM",
       "passwordHash": "$2b$10$FobNBpv91zQca32Kk0VbZOjgcsFuS2J3y1p0cFfXm8c/GR2Ut9f5m",
       "createdAt": "2026-11-10T06:34:55.916Z"
+    },
+    {
+      "id": 1795445128094,
+      "name": "prasetya",
+      "email": "prasetya@gmail.com",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$bLEb9v108Yx6qW.Aye6HuOmoZtk3twvzAcD0DviicZcJSgFZpJymm",
+      "createdAt": "2026-11-23T14:45:28.094Z"
     }
   ],
   "orders": []

@@ -17,7 +17,7 @@ import { CameraModal } from '../../components/CameraModal';
 import { uploadProfilePhoto } from '../../services/profilePhotoService';
 
 export const ProfileScreen = () => {
-  const { currentUser, logout, profilePhoto, loadProfilePhoto } = useApp();
+  const { currentUser, logout, profilePhoto, loadProfilePhoto, navigateTo } = useApp();
   const [activeModal, setActiveModal] = useState(null); // 'account' | 'help' | 'about' | 'logout' | null
   const [cameraModalVisible, setCameraModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -252,7 +252,28 @@ export const ProfileScreen = () => {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
-        {/* 2. Bantuan */}
+        {/* 2. Lokasi Kedai & Peta LBS */}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => navigateTo('lokasi_kedai')}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Lokasi Kedai & Peta LBS"
+        >
+          <View style={styles.menuLeft}>
+            <View style={styles.menuIconBox}>
+              <Ionicons
+                name="location-outline"
+                size={22}
+                color={colors.primary}
+              />
+            </View>
+            <Text style={styles.menuTitle}>Lokasi Kedai & Peta LBS</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+
+        {/* 3. Bantuan */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => setActiveModal('help')}
@@ -273,7 +294,7 @@ export const ProfileScreen = () => {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
-        {/* 3. Tentang Kedai Tong Djajakarta */}
+        {/* 4. Tentang Kedai Tong Djajakarta */}
         <TouchableOpacity
           style={[styles.menuItem, { borderBottomWidth: 0 }]}
           onPress={() => setActiveModal('about')}

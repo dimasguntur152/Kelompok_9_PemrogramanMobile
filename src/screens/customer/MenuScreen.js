@@ -45,18 +45,27 @@ export const MenuScreen = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Filter logic: category & search query menggunakan data dari API
+  // Filter & Urutkan A-Z: category, search query, dan nama alfabetis
   const filteredMenu = useMemo(() => {
-    return menuData.filter((item) => {
+    const list = menuData.filter((item) => {
       // Category match
       const matchCategory =
         selectedCategory === 'Semua' || item.category === selectedCategory;
 
       // Search match (nama menu Kedai dari API)
       const query = searchQuery.trim().toLowerCase();
-      const matchSearch = query === '' || item.name.toLowerCase().includes(query);
+      const matchSearch =
+        query === '' ||
+        (item.name && item.name.toLowerCase().includes(query));
 
       return matchCategory && matchSearch;
+    });
+
+    // Urutkan alfabetis A-Z secara case-insensitive
+    return list.slice().sort((a, b) => {
+      const nameA = (a.name || '').trim();
+      const nameB = (b.name || '').trim();
+      return nameA.localeCompare(nameB, 'id', { sensitivity: 'base', numeric: true });
     });
   }, [searchQuery, selectedCategory, menuData]);
 
