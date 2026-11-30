@@ -1,5 +1,5 @@
 import { setItem, getItem, deleteItem } from './secureStoreService';
-import { API_BASE_URL } from './menuService';
+import { getBaseUrl, API_BASE_URL } from './menuService';
 
 /**
  * Authentication & Session Service for Kedai Tong Djajakarta
@@ -39,7 +39,7 @@ export const getAccessToken = async () => {
  */
 export const registerUser = async ({ name, email, password }) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/register`, {
+    const response = await fetch(`${getBaseUrl()}/register`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -84,7 +84,7 @@ export const registerUser = async ({ name, email, password }) => {
  */
 export const authenticateUser = async (identifier, password) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/login`, {
+    const response = await fetch(`${getBaseUrl()}/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -144,7 +144,7 @@ export const fetchUserProfile = async () => {
       return { success: false, unauthorized: true, error: 'Tidak ada access token.' };
     }
 
-    const response = await fetch(`${API_BASE_URL}/profile`, {
+    const response = await fetch(`${getBaseUrl()}/profile`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -223,7 +223,7 @@ export const clearActiveSession = async () => {
     // 1. Send revocation request to server if token exists
     if (token) {
       try {
-        await fetch(`${API_BASE_URL}/logout`, {
+        await fetch(`${getBaseUrl()}/logout`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

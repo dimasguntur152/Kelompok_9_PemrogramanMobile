@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { INITIAL_ORDERS, KEDAI_INFO } from '../data/mockData';
 import { fetchMenus } from '../services/menuService';
 import {
@@ -8,6 +8,12 @@ import {
   registerUser,
 } from '../services/authService';
 import { fetchProfilePhoto } from '../services/profilePhotoService';
+import {
+  registerForPushNotifications,
+  setupNotificationListeners,
+  checkColdStartNotificationResponse,
+  updateOrderStatusOnServer,
+} from '../services/notificationService';
 
 const AppContext = createContext();
 
@@ -18,6 +24,12 @@ export const AppProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [profilePhoto, setProfilePhoto] = useState(null);
   const [sessionClearedMessage, setSessionClearedMessage] = useState(null);
+
+  // Push Notification State (Week 11)
+  const [pushToken, setPushToken] = useState(null);
+  const [isPushRegistered, setIsPushRegistered] = useState(false);
+  const [latestInAppNotification, setLatestInAppNotification] = useState(null);
+  const lastHandledNotifIdRef = useRef(null);
 
   // Navigation State
   const [currentScreen, setCurrentScreen] = useState('login');
@@ -71,7 +83,8 @@ export const AppProvider = ({ children }) => {
         if (session && session.user && session.token) {
           setAuthState('AUTHENTICATED');
           setCurrentUser(session.user);
-          loadProfilePhoto();
+          loadProfilePhoto().catch(() => {});
+          registerDevicePushToken(session.user).catch(() => {});
           setCurrentScreen('beranda');
           setActiveTab('beranda');
           setScreenStack(['beranda']);
@@ -146,7 +159,7 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   // Navigation helpers with Security Guards
-  const navigateTo = (screen, params = {}) => {
+  const navigateTo = useCallback((screen, params = {}) => {
     if (params.orderId) {
       setActiveOrderId(params.orderId);
     }
@@ -176,7 +189,105 @@ export const AppProvider = ({ children }) => {
       setScreenStack((prev) => [...prev, screen]);
     }
     setCurrentScreen(screen);
-  };
+  }, [authState]);
+
+  // Task 01: Registrasi perangkat untuk Push Notification
+  const registerDevicePushToken = useCallback(async (userToRegister = null) => {
+    try {
+      const targetUser = userToRegister || currentUser;
+      const result = await registerForPushNotifications(targetUser);
+      if (result.success && result.pushToken) {
+        setPushToken(result.pushToken);
+        setIsPushRegistered(true);
+      }
+      return result;
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }, [currentUser]);
+
+  // Task 03: Penanganan Respons dan Deep Linking Payload
+  const handleNotificationNavigation = useCallback((payload = {}) => {
+    if (!payload || typeof payload !== 'object') return;
+
+    const targetScreen = payload.screen || 'beranda';
+
+    switch (targetScreen) {
+      case 'menu':
+        navigateTo('menu', { category: payload.category || 'Semua' });
+        break;
+      case 'order_detail':
+      case 'order_track':
+      case 'order_chat':
+      case 'order_finished':
+        if (payload.orderId) {
+          setActiveOrderId(payload.orderId);
+        }
+        // Navigasi ketika notifikasi ditekan (Task 03):
+        // 1. Aplikasi membuka halaman Aktivitas / riwayat pemesanan sebagai konteks dasar
+        // 2. Arahkan customer langsung ke halaman Detail Pesanan sesuai orderId nyata
+        setActiveTab('aktivitas');
+        setScreenStack(['aktivitas', 'order_detail']);
+        setCurrentScreen('order_detail');
+        break;
+      case 'cart':
+        navigateTo('cart');
+        break;
+      case 'aktivitas':
+        setActiveTab('aktivitas');
+        setScreenStack(['aktivitas']);
+        setCurrentScreen('aktivitas');
+        break;
+      case 'lokasi_kedai':
+        navigateTo('lokasi_kedai');
+        break;
+      case 'profil':
+        navigateTo('profil');
+        break;
+      case 'notifikasi':
+        setActiveTab('aktivitas');
+        setScreenStack(['aktivitas']);
+        setCurrentScreen('aktivitas');
+        break;
+      default:
+        navigateTo('beranda');
+        break;
+    }
+  }, [navigateTo]);
+
+  // Listener Notifikasi (Foreground, Background, dan Tap Response)
+  useEffect(() => {
+    const cleanup = setupNotificationListeners(
+      (notification) => {
+        setLatestInAppNotification({
+          title: notification?.request?.content?.title,
+          body: notification?.request?.content?.body,
+          data: notification?.request?.content?.data,
+          receivedAt: new Date().toISOString(),
+        });
+      },
+      (response) => {
+        const data = response?.notification?.request?.content?.data || {};
+        handleNotificationNavigation(data);
+      }
+    );
+
+    // Periksa Cold-Start (aplikasi dibuka dari penekanan notifikasi saat sebelumnya ditutup)
+    checkColdStartNotificationResponse().then((lastResponse) => {
+      if (lastResponse && lastResponse.notification) {
+        const notifId = lastResponse.notification.request.identifier;
+        if (lastHandledNotifIdRef.current !== notifId) {
+          lastHandledNotifIdRef.current = notifId;
+          const data = lastResponse.notification.request.content.data || {};
+          handleNotificationNavigation(data);
+        }
+      }
+    });
+
+    return () => {
+      if (cleanup) cleanup();
+    };
+  }, [handleNotificationNavigation]);
 
   const goBack = () => {
     // If not authenticated, navigation history is strictly confined to login/register
@@ -229,7 +340,8 @@ export const AppProvider = ({ children }) => {
     if (result.success) {
       setAuthState('AUTHENTICATED');
       setCurrentUser(result.session.user);
-      loadProfilePhoto();
+      loadProfilePhoto().catch(() => {});
+      registerDevicePushToken(result.session.user).catch(() => {});
       setSessionClearedMessage(null);
       setCurrentScreen('beranda');
       setActiveTab('beranda');
@@ -248,6 +360,8 @@ export const AppProvider = ({ children }) => {
     setAuthState('UNAUTHENTICATED');
     setCurrentUser(null);
     setProfilePhoto(null);
+    setPushToken(null);
+    setIsPushRegistered(false);
     setSessionClearedMessage(
       'SESSION CLEARED: Sesi Anda telah dihapus secara aman dari Secure Storage.'
     );
@@ -259,6 +373,10 @@ export const AppProvider = ({ children }) => {
 
   const dismissSessionClearedMessage = () => {
     setSessionClearedMessage(null);
+  };
+
+  const dismissInAppNotification = () => {
+    setLatestInAppNotification(null);
   };
 
   // Cart Operations
@@ -336,6 +454,8 @@ export const AppProvider = ({ children }) => {
     const newOrder = {
       id: formattedId,
       orderNumber: `#${formattedId}`,
+      userId: currentUser?.id || null,
+      userEmail: currentUser?.email || null,
       date: 'Baru saja',
       status: 'Menunggu',
       method: deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai',
@@ -387,6 +507,16 @@ export const AppProvider = ({ children }) => {
       prev.map((ord) => {
         if (ord.id === orderId) {
           const nextStatus = getNextStatus(ord.status, ord.method);
+
+          // Pemicu otomatis push notification: HANYA saat status berubah menjadi 'Selesai'
+          if (nextStatus === 'Selesai' && ord.status !== 'Selesai') {
+            updateOrderStatusOnServer(orderId, 'Selesai', {
+              ...ord,
+              status: 'Selesai',
+              userId: ord.userId || currentUser?.id || null,
+            }).catch(() => {});
+          }
+
           return {
             ...ord,
             status: nextStatus,
@@ -397,15 +527,31 @@ export const AppProvider = ({ children }) => {
     );
   };
 
-  const setOrderStatusDirect = (orderId, newStatus) => {
+  const setOrderStatusDirect = async (orderId, newStatus) => {
+    let updatedOrder = null;
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id === orderId) {
-          return { ...ord, status: newStatus };
+          updatedOrder = { ...ord, status: newStatus };
+          return updatedOrder;
         }
         return ord;
       })
     );
+
+    // Pemicu otomatis push notification: HANYA saat status berubah menjadi 'Selesai'
+    if (newStatus === 'Selesai') {
+      try {
+        const orderToSync = updatedOrder || orders.find((o) => o.id === orderId) || activeOrder;
+        await updateOrderStatusOnServer(orderId, 'Selesai', {
+          ...orderToSync,
+          status: 'Selesai',
+          userId: orderToSync?.userId || currentUser?.id || null,
+        });
+      } catch (_err) {
+        // Handled gracefully
+      }
+    }
   };
 
   // Chat message sending
@@ -471,6 +617,7 @@ export const AppProvider = ({ children }) => {
         activeOrder,
         createOrder,
         advanceOrderStatus,
+        setOrderStatusDirect,
         selectedCategory,
         setSelectedCategory,
         // Auth & Security state & methods
@@ -484,6 +631,13 @@ export const AppProvider = ({ children }) => {
         login,
         register,
         logout,
+        // Push Notification state & methods (Week 11)
+        pushToken,
+        isPushRegistered,
+        latestInAppNotification,
+        dismissInAppNotification,
+        registerDevicePushToken,
+        handleNotificationNavigation,
       }}
     >
       {children}

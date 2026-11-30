@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
 import { formatRupiah } from '../../data/mockData';
+import { updateOrderStatusOnServer } from '../../services/notificationService';
 
 export const OrderFinishedScreen = () => {
-  const { activeOrder, navigateTo } = useApp();
+  const { activeOrder, navigateTo, setOrderStatusDirect } = useApp();
+
+  // Memastikan status pesanan tersinkronisasi 'Selesai' dan notifikasi terkirim saat halaman dibuka
+  useEffect(() => {
+    if (activeOrder && activeOrder.id) {
+      if (setOrderStatusDirect && activeOrder.status !== 'Selesai') {
+        setOrderStatusDirect(activeOrder.id, 'Selesai');
+      } else {
+        updateOrderStatusOnServer(activeOrder.id, 'Selesai', activeOrder).catch(() => {});
+      }
+    }
+  }, [activeOrder, setOrderStatusDirect]);
 
   // Safe fallback to prevent blank/white screen under any condition
   const order = activeOrder || {

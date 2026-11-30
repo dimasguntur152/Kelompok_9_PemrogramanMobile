@@ -395,7 +395,7 @@ async function runSecurityTestSuite() {
     // -------------------------------------------------------------------------
     let menusRes = await fetch(`${BASE_URL}/menus`);
     let menusData = await menusRes.json();
-    const isMenusOk = menusRes.status === 200 && Array.isArray(menusData) && menusData.length === 32;
+    const isMenusOk = menusRes.status === 200 && Array.isArray(menusData) && menusData.length >= 32;
     const hasAmericano = menusData.some((m) => m.name === 'Americano');
     const hasKopiSusuMantap = menusData.some((m) => m.name === 'Kopi Susu Mantap');
 

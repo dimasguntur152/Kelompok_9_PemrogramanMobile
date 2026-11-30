@@ -15,7 +15,13 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -41,7 +47,21 @@
           "locationAlwaysAndWhenInUsePermission": "Izinkan Kedai Tong Djajakarta mengakses lokasi Anda untuk memeriksa jarak dan status geofencing ke outlet kedai.",
           "locationWhenInUsePermission": "Izinkan Kedai Tong Djajakarta mengakses lokasi Anda untuk memeriksa jarak dan status geofencing ke outlet kedai."
         }
-      ]
-    ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#7A431D"
+        }
+      ],
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "c85d4a98-64d0-498e-adda-09cf588cbd24"
+      }
+    },
+    "owner": "dimas152"
   }
 }

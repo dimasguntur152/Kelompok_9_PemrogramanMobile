@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
+import { updateOrderStatusOnServer } from '../../services/notificationService';
 
 export const OrderTrackScreen = () => {
   const {
@@ -17,6 +18,21 @@ export const OrderTrackScreen = () => {
     setOrderStatusDirect,
     navigateTo,
   } = useApp();
+
+  // Handler aman untuk menyelesaikan pesanan dan memicu Push Notification
+  const handleCompleteOrder = async () => {
+    try {
+      if (typeof setOrderStatusDirect === 'function') {
+        await setOrderStatusDirect(activeOrder?.id, 'Selesai');
+      } else {
+        await updateOrderStatusOnServer(activeOrder?.id, 'Selesai', activeOrder);
+      }
+    } catch (_err) {
+      // Handled gracefully
+    } finally {
+      navigateTo('order_finished');
+    }
+  };
 
   if (!activeOrder) {
     return (
@@ -266,7 +282,7 @@ export const OrderTrackScreen = () => {
           ) : (
             <TouchableOpacity
               style={[styles.advanceBtn, { backgroundColor: '#15803D' }]}
-              onPress={() => navigateTo('order_finished')}
+              onPress={handleCompleteOrder}
               activeOpacity={0.8}
             >
               <Text style={styles.advanceBtnText}>
@@ -282,7 +298,7 @@ export const OrderTrackScreen = () => {
         {activeOrder.status === 'Selesai' && (
           <TouchableOpacity
             style={styles.finishedCtaBtn}
-            onPress={() => navigateTo('order_finished')}
+            onPress={handleCompleteOrder}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Lihat Halaman Pesanan Selesai"

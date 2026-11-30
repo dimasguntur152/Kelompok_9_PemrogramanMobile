@@ -58,16 +58,18 @@ export const Header = ({
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          style={styles.badgeContainer}
-          onPress={() => navigateTo('lokasi_kedai')}
-          activeOpacity={0.75}
-          accessibilityRole="button"
-          accessibilityLabel="Buka Lokasi Kedai"
-        >
-          <View style={styles.badgeDot} />
-          <Text style={styles.badgeText}>Kedai Buka</Text>
-        </TouchableOpacity>
+        <View style={styles.homeRightRow}>
+          <TouchableOpacity
+            style={styles.badgeContainer}
+            onPress={() => navigateTo('lokasi_kedai')}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Buka Lokasi Kedai"
+          >
+            <View style={styles.badgeDot} />
+            <Text style={styles.badgeText}>Kedai Buka</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
@@ -154,6 +156,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 1,
+  },
+  homeRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   badgeContainer: {
     flexDirection: 'row',

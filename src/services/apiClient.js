@@ -1,5 +1,5 @@
 import { getItem } from './secureStoreService';
-import { API_BASE_URL } from './menuService';
+import { getBaseUrl, API_BASE_URL } from './menuService';
 
 /**
  * Shared Authenticated API Client for Kedai Tong Djajakarta
@@ -21,7 +21,8 @@ export const authenticatedFetch = async (endpoint, options = {}) => {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const baseUrl = getBaseUrl();
+  const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint}`;
   
   return fetch(url, {
     ...options,
@@ -29,4 +30,4 @@ export const authenticatedFetch = async (endpoint, options = {}) => {
   });
 };
 
-export { API_BASE_URL };
+export { API_BASE_URL, getBaseUrl };

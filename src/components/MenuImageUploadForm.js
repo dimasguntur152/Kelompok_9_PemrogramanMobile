@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { API_BASE_URL } from '../services/menuService';
+import { getBaseUrl, API_BASE_URL } from '../services/menuService';
 import { getItem } from '../services/secureStoreService';
 import { pickImageFromGallery } from '../utils/imagePicker';
 
@@ -35,7 +35,7 @@ export const uploadMenuImage = async ({ uri, menuName }) => {
   }
 
   const token = await getItem('access_token');
-  const response = await fetch(`${API_BASE_URL}/api/upload-foto`, {
+  const response = await fetch(`${getBaseUrl()}/api/upload-foto`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: formData,

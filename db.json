@@ -451,7 +451,387 @@
       "role": "Civitas Akademika • Kampus 3 UMM",
       "passwordHash": "$2b$10$bLEb9v108Yx6qW.Aye6HuOmoZtk3twvzAcD0DviicZcJSgFZpJymm",
       "createdAt": "2026-11-23T14:45:28.094Z"
+    },
+    {
+      "id": 1795514418593,
+      "name": "prasetya20",
+      "email": "prasetya08@gmail.com",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$d4LQvxSltntZKaL6btj7q.wzeCcmxnh9quJdm12yfEzgBk.kFY5yi",
+      "createdAt": "2026-11-24T10:00:18.593Z"
+    },
+    {
+      "id": 1796042639051,
+      "name": "sumoro",
+      "email": "sumoro@gmail.com",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$VBRycZ2Tpt.mrstbOrf3feQwr.CMOH0.QBz9BRqSumxL6E4j1dl3K",
+      "createdAt": "2026-11-30T12:43:59.051Z"
+    },
+    {
+      "id": 1796044554960,
+      "name": "Mahasiswa UMM 1796044554855",
+      "email": "mahasiswa_1796044554855@umm.ac.id",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$Ifn8fLGNDTKbS3Frxjoo8.N6gQzfKG.7vXDwmlsM4zdpWXeS/If2y",
+      "createdAt": "2026-11-30T13:15:54.960Z"
+    },
+    {
+      "id": 1796044681213,
+      "name": "Mahasiswa UMM 1796044681117",
+      "email": "mahasiswa_1796044681117@umm.ac.id",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$qP6FWje76uYym/BTuGR1Tut/I47CWKidCvAfgIlvX2YJiqBJKYJE2",
+      "createdAt": "2026-11-30T13:18:01.213Z"
+    },
+    {
+      "id": 1796049165164,
+      "name": "Siapa",
+      "email": "siapa@gmail.com",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$yV4bqhiJL/S73BRCNntIh.90KqdJMnlRUJkkPQTVFPZJQ8LrzMObG",
+      "createdAt": "2026-11-30T14:32:45.164Z"
     }
   ],
-  "orders": []
+  "orders": [
+    {
+      "id": "TDJ-005",
+      "orderNumber": "#TDJ-005",
+      "userId": 1796042639051,
+      "userEmail": "sumoro@gmail.com",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "2",
+          "name": "Americano Mango",
+          "description": "Americano segar dengan perpaduan sirup mangga tropis yang manis dan menyegarkan.",
+          "price": 15000,
+          "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1794287275/Americano_Mango.png",
+          "category": "Kopi",
+          "label": "DARK SERIES",
+          "status": "active",
+          "available": true,
+          "quantity": 1,
+          "subtotal": 15000
+        }
+      ],
+      "subtotal": 15000,
+      "total": 15000,
+      "chatMessages": [
+        {
+          "id": "welcome_1",
+          "sender": "seller",
+          "text": "Halo Tong Family! Pesanan #TDJ-005 telah diterima dan sedang menunggu konfirmasi dapur kami di GKB 2 Basement.",
+          "time": "Baru saja"
+        }
+      ],
+      "createdAt": "2026-11-30T15:38:59.351Z",
+      "completionNotified": true,
+      "updatedAt": "2026-11-30T15:39:06.063Z"
+    },
+    {
+      "id": "TDJ-004",
+      "orderNumber": "#TDJ-004",
+      "userId": 1796049165164,
+      "userEmail": "siapa@gmail.com",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "3",
+          "name": "Americano Lycchee",
+          "description": "Americano dengan sentuhan sirup lychee yang eksotis, perpaduan kopi dan buah yang unik.",
+          "price": 15000,
+          "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1794285299/Americano_Lycchee.webp",
+          "category": "Kopi",
+          "label": "DARK SERIES",
+          "status": "active",
+          "available": true,
+          "quantity": 1,
+          "subtotal": 15000
+        }
+      ],
+      "subtotal": 15000,
+      "total": 15000,
+      "chatMessages": [
+        {
+          "id": "welcome_1",
+          "sender": "seller",
+          "text": "Halo Tong Family! Pesanan #TDJ-004 telah diterima dan sedang menunggu konfirmasi dapur kami di GKB 2 Basement.",
+          "time": "Baru saja"
+        }
+      ],
+      "createdAt": "2026-11-30T14:33:20.543Z",
+      "completionNotified": true,
+      "updatedAt": "2026-11-30T15:36:47.439Z"
+    },
+    {
+      "id": "TDJ-003",
+      "orderNumber": "#TDJ-003",
+      "userId": 1796042639051,
+      "userEmail": "sumoro@gmail.com",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "2",
+          "name": "Americano Mango",
+          "description": "Americano segar dengan perpaduan sirup mangga tropis yang manis dan menyegarkan.",
+          "price": 15000,
+          "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1794287275/Americano_Mango.png",
+          "category": "Kopi",
+          "label": "DARK SERIES",
+          "status": "active",
+          "available": true,
+          "quantity": 1,
+          "subtotal": 15000
+        }
+      ],
+      "subtotal": 15000,
+      "total": 15000,
+      "chatMessages": [
+        {
+          "id": "welcome_1",
+          "sender": "seller",
+          "text": "Halo Tong Family! Pesanan #TDJ-003 telah diterima dan sedang menunggu konfirmasi dapur kami di GKB 2 Basement.",
+          "time": "Baru saja"
+        }
+      ],
+      "createdAt": "2026-11-30T14:25:28.434Z",
+      "completionNotified": true,
+      "updatedAt": "2026-11-30T15:36:26.670Z"
+    }
+  ],
+  "devices": [
+    {
+      "id": 1796051646819,
+      "pushToken": "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]",
+      "deviceId": "22F76",
+      "platform": "ios",
+      "deviceName": "iPhone",
+      "userId": 1796042639051,
+      "userEmail": "sumoro@gmail.com",
+      "status": "active",
+      "createdAt": "2026-11-30T15:14:06.819Z",
+      "updatedAt": "2026-11-30T15:35:01.418Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": 1796053139738,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-005 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-005",
+        "orderNumber": "#TDJ-005"
+      },
+      "orderId": "TDJ-005",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a22d1c-0143-72d3-a0c3-cede2cebbf40"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a22d1c-0143-72d3-a0c3-cede2cebbf40"
+          }
+        ]
+      },
+      "createdAt": "2026-11-30T15:38:59.738Z"
+    },
+    {
+      "id": 1796053006816,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-004 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-004",
+        "orderNumber": "#TDJ-004"
+      },
+      "orderId": "TDJ-004",
+      "targetUserId": 1796049165164,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a22d19-fa13-760a-aaf5-dd061600419f"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a22d19-fa13-760a-aaf5-dd061600419f"
+          }
+        ]
+      },
+      "createdAt": "2026-11-30T15:36:46.816Z"
+    },
+    {
+      "id": 1796049200919,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-004 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-004",
+        "orderNumber": "#TDJ-004"
+      },
+      "orderId": "TDJ-004",
+      "targetUserId": 1796049165164,
+      "targetTokens": [
+        "ExponentPushToken[Simulated-TDJ-ios-MX3DB9PO]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "error",
+            "message": "\"ExponentPushToken[Simulated-TDJ-ios-MX3DB9PO]\" is not a valid Expo push token",
+            "details": {
+              "error": "DeviceNotRegistered",
+              "expoPushToken": "ExponentPushToken[Simulated-TDJ-ios-MX3DB9PO]"
+            }
+          }
+        ]
+      },
+      "createdAt": "2026-11-30T14:33:20.919Z"
+    },
+    {
+      "id": 1796048728861,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-003 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-003",
+        "orderNumber": "#TDJ-003"
+      },
+      "orderId": "TDJ-003",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[Simulated-TDJ-ios-MX3D0MO6]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "error",
+            "message": "\"ExponentPushToken[Simulated-TDJ-ios-MX3D0MO6]\" is not a valid Expo push token",
+            "details": {
+              "error": "DeviceNotRegistered",
+              "expoPushToken": "ExponentPushToken[Simulated-TDJ-ios-MX3D0MO6]"
+            }
+          }
+        ]
+      },
+      "createdAt": "2026-11-30T14:25:28.861Z"
+    },
+    {
+      "id": 1796046610823,
+      "title": "Pesanan Sedang Diantar ke Kelas 🛵",
+      "body": "Barista sedang mengantarkan pesanan Anda ke lokasi pengantaran.",
+      "data": {
+        "screen": "order_track",
+        "orderId": "TDJ-001"
+      },
+      "targetCount": 1,
+      "targetTokens": [
+        "ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]"
+      ],
+      "sentAt": "2026-11-30T13:50:10.823Z",
+      "status": "sent",
+      "response": [
+        {
+          "status": "error",
+          "message": "\"ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]\" is not a valid Expo push token",
+          "details": {
+            "error": "DeviceNotRegistered",
+            "expoPushToken": "ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1796046093447,
+      "title": "Pesanan di ambil",
+      "body": "Pesan apa",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-001"
+      },
+      "targetCount": 1,
+      "targetTokens": [
+        "ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]"
+      ],
+      "sentAt": "2026-11-30T13:41:33.447Z",
+      "status": "sent",
+      "response": [
+        {
+          "status": "error",
+          "message": "\"ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]\" is not a valid Expo push token",
+          "details": {
+            "error": "DeviceNotRegistered",
+            "expoPushToken": "ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]"
+          }
+        }
+      ]
+    },
+    {
+      "id": 1796045330003,
+      "title": "Pesanan kopi",
+      "body": "Mantap",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-001"
+      },
+      "targetCount": 1,
+      "targetTokens": [
+        "ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]"
+      ],
+      "sentAt": "2026-11-30T13:28:50.003Z",
+      "status": "sent",
+      "response": [
+        {
+          "status": "error",
+          "message": "\"ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]\" is not a valid Expo push token",
+          "details": {
+            "error": "DeviceNotRegistered",
+            "expoPushToken": "ExponentPushToken[Simulated-TDJ-ios-MX3AYP5J]"
+          }
+        }
+      ]
+    }
+  ]
 }

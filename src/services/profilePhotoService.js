@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { getItem } from './secureStoreService';
-import { API_BASE_URL } from './menuService';
+import { getBaseUrl, API_BASE_URL } from './menuService';
 
 /**
  * Profile Photo Service for Kedai Tong Djajakarta
@@ -22,7 +22,7 @@ export const fetchProfilePhoto = async () => {
       return { success: false, unauthorized: true, message: 'Sesi telah berakhir. Silakan login kembali.' };
     }
 
-    const response = await fetch(`${API_BASE_URL}/profile/photo`, {
+    const response = await fetch(`${getBaseUrl()}/profile/photo`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -116,7 +116,7 @@ export const uploadProfilePhoto = async (photoSource) => {
       });
     }
 
-    const response = await fetch(`${API_BASE_URL}/profile/photo`, {
+    const response = await fetch(`${getBaseUrl()}/profile/photo`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,

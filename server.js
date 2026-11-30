@@ -1,3 +1,4 @@
+/* global __dirname */
 /**
  * Kedai Tong Djajakarta - Backend Server
  * Week 5: From API to Secure API
@@ -634,7 +635,7 @@ server.get('/orders', verifyToken, (req, res) => {
  * POST /orders
  * Membuat pesanan terikat ke user yang terotentikasi
  */
-server.post('/orders', verifyToken, (req, res) => {
+server.post('/orders', verifyToken, async (req, res) => {
   try {
     const db = readDb();
     const orders = db.orders || [];
@@ -648,6 +649,28 @@ server.post('/orders', verifyToken, (req, res) => {
     db.orders = orders;
     writeDb(db);
 
+    // Otomatis kirim Push Notification pembaruan pesanan jika perangkat terdaftar (Task 02)
+    try {
+      const devices = db.devices || [];
+      const userDevices = devices.filter(
+        (d) => String(d.userId) === String(req.user.sub) && d.status === 'active' && d.pushToken
+      );
+      if (userDevices.length > 0) {
+        const tokens = userDevices.map((d) => d.pushToken);
+        sendExpoPushNotification({
+          tokens,
+          title: `Pesanan Masuk #${newOrder.id}`,
+          body: 'Pesanan Anda telah diterima oleh Kedai Tong Djajakarta dan segera disiapkan.',
+          data: {
+            screen: 'order_track',
+            orderId: newOrder.id,
+          },
+        }).catch(() => {});
+      }
+    } catch (_notifErr) {
+      // Abaikan kendala notifikasi agar order tetap berhasil dibuat
+    }
+
     return res.status(201).json({
       success: true,
       data: newOrder,
@@ -656,6 +679,570 @@ server.post('/orders', verifyToken, (req, res) => {
     return res.status(500).json({ success: false, error: 'Gagal menyimpan pesanan.' });
   }
 });
+
+/**
+ * PATCH & POST /api/orders/:id/status (dan /orders/:id/status)
+ * Memperbarui status pesanan secara terpusat.
+ * 
+ * Pengiriman Notifikasi Otomatis (Tujuan Perubahan):
+ * Ketika admin/barista mengubah status pesanan menjadi "Selesai":
+ * - Backend secara otomatis mengirim push notification ke customer pemilik pesanan.
+ * - Menggunakan Expo Push Token customer yang tersimpan di tabel "devices".
+ * - Judul: "Pesanan Selesai! 🎉"
+ * - Isi: "Pesanan #[NOMOR_PESANAN] telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu."
+ * - Nomor pesanan diambil secara dinamis dari data pesanan asli.
+ * - Mencegah notifikasi berulang (duplikat) jika status pesanan sudah pernah "Selesai".
+ */
+const handleUpdateOrderStatus = async (req, res) => {
+  try {
+    const orderId = req.params.id;
+    const { status: targetStatus, orderData } = req.body || {};
+
+    if (!targetStatus) {
+      return res.status(400).json({ success: false, error: 'Status pesanan wajib disertakan.' });
+    }
+
+    const db = readDb();
+    const orders = db.orders || [];
+
+    // Cari pesanan berdasarkan ID atau nomor pesanan
+    let orderIndex = orders.findIndex(
+      (o) => o.id === orderId || o.orderNumber === orderId || o.orderNumber === `#${orderId}`
+    );
+
+    let currentOrder;
+    let isNewOrderSynced = false;
+
+    if (orderIndex === -1) {
+      // Jika pesanan belum tersimpan di backend (misal dari state client), sinkronkan pesanan
+      if (orderData && typeof orderData === 'object') {
+        currentOrder = {
+          ...orderData,
+          id: orderId,
+          orderNumber: orderData.orderNumber || (orderId.startsWith('#') ? orderId : `#${orderId}`),
+          status: targetStatus,
+          userId: orderData.userId || (req.user ? req.user.sub : null),
+          createdAt: orderData.createdAt || new Date().toISOString(),
+          completionNotified: false,
+        };
+        orders.unshift(currentOrder);
+        orderIndex = 0;
+        isNewOrderSynced = true;
+      } else {
+        return res.status(404).json({ success: false, error: 'Pesanan tidak ditemukan.' });
+      }
+    } else {
+      currentOrder = orders[orderIndex];
+    }
+
+    const previousStatus = isNewOrderSynced ? 'Menunggu' : currentOrder.status;
+    const orderNumberClean = (currentOrder.orderNumber || currentOrder.id || orderId).replace(/^#/, '');
+
+    // Perbarui status pesanan
+    currentOrder.status = targetStatus;
+    currentOrder.updatedAt = new Date().toISOString();
+
+    // Reset status notifikasi jika pesanan dikembalikan ke status sebelum selesai
+    if (targetStatus !== 'Selesai') {
+      currentOrder.completionNotified = false;
+    }
+
+    let notificationSent = false;
+    let notifDetails = null;
+
+    // Notifikasi HANYA dikirim jika status pesanan berubah menjadi "Selesai"
+    // dan belum pernah dinotifikasi sebelumnya (pencegahan duplikasi ganda)
+    if (targetStatus === 'Selesai' && previousStatus !== 'Selesai' && !currentOrder.completionNotified) {
+      console.log('\n==================================================');
+      console.log(`[OrderStatus] Pesanan #${orderNumberClean} (ID: ${currentOrder.id}) berstatus SELESAI.`);
+      console.log('[OrderStatus] Menyiapkan pengiriman Push Notification otomatis...');
+
+      currentOrder.completionNotified = true;
+
+      // Ambil owner/userId pesanan
+      const targetUserId = currentOrder.userId || (req.user ? req.user.sub : null);
+      console.log(`[OrderStatus] Pemilik pesanan (UserId): ${targetUserId || 'Tidak ada user ID'}`);
+
+      const devices = db.devices || [];
+      // Cari perangkat aktif milik pemilik pesanan dengan token asli yang valid
+      let targetDevices = devices.filter(
+        (d) =>
+          d.status === 'active' &&
+          d.pushToken &&
+          isExpoPushToken(d.pushToken) &&
+          (targetUserId ? String(d.userId) === String(targetUserId) : true)
+      );
+
+      // Fallback: jika belum tertaut userId, ambil perangkat aktif apapun yang memiliki token valid
+      if (targetDevices.length === 0) {
+        console.log(`[OrderStatus] Tidak ada perangkat tertaut ke userId ${targetUserId}, memeriksa perangkat aktif lainnya...`);
+        targetDevices = devices.filter(
+          (d) => d.status === 'active' && d.pushToken && isExpoPushToken(d.pushToken)
+        );
+      }
+
+      console.log(`[OrderStatus] Ditemukan ${targetDevices.length} perangkat aktif untuk dikirimi notifikasi.`);
+
+      if (targetDevices.length > 0) {
+        const tokens = Array.from(new Set(targetDevices.map((d) => d.pushToken)));
+        const notifTitle = 'Pesanan Selesai! 🎉';
+        const notifBody = `Pesanan #${orderNumberClean} telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.`;
+        const notifData = {
+          screen: 'order_detail',
+          orderId: currentOrder.id,
+          orderNumber: `#${orderNumberClean}`,
+        };
+
+        try {
+          const pushResult = await sendExpoPushNotification({
+            tokens,
+            title: notifTitle,
+            body: notifBody,
+            data: notifData,
+          });
+
+          // Simpan log ke tabel notifications di db.json
+          const notifications = db.notifications || [];
+          const notifLog = {
+            id: Date.now(),
+            title: notifTitle,
+            body: notifBody,
+            data: notifData,
+            orderId: currentOrder.id,
+            targetUserId: targetUserId || null,
+            targetTokens: tokens,
+            status: pushResult.success ? 'sent' : 'failed',
+            expoResult: pushResult,
+            createdAt: new Date().toISOString(),
+          };
+          notifications.unshift(notifLog);
+          db.notifications = notifications;
+
+          notificationSent = pushResult.success;
+          notifDetails = notifLog;
+
+          if (pushResult.success) {
+            console.log(`[OrderStatus] Push Notification pesanan #${orderNumberClean} BERHASIL dikirim ke Expo Gateway.`);
+          } else {
+            console.error(`[OrderStatus ERROR] Push Notification pesanan #${orderNumberClean} GAGAL:`, pushResult.error || pushResult.errors);
+          }
+        } catch (notifErr) {
+          console.error(`[OrderStatus ERROR] Exception saat mengirim push notification pesanan #${orderNumberClean}:`, notifErr.message);
+        }
+      } else {
+        console.warn(`[OrderStatus WARN] Tidak ada token perangkat Expo yang valid untuk pesanan #${orderNumberClean}. Notifikasi tidak dikirim.`);
+      }
+      console.log('==================================================\n');
+    } else if (targetStatus === 'Selesai' && currentOrder.completionNotified) {
+      console.log(`[OrderStatus INFO] Notifikasi pesanan #${orderNumberClean} sudah pernah dikirim sebelumnya. Pengiriman ganda dicegah.`);
+    }
+
+    orders[orderIndex] = currentOrder;
+    db.orders = orders;
+    writeDb(db);
+
+    return res.status(200).json({
+      success: true,
+      message: `Status pesanan #${orderNumberClean} berhasil diperbarui menjadi ${targetStatus}.`,
+      order: currentOrder,
+      notificationSent,
+      notification: notifDetails,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: `Gagal memperbarui status pesanan: ${error.message}`,
+    });
+  }
+};
+
+server.patch('/api/orders/:id/status', handleUpdateOrderStatus);
+server.patch('/orders/:id/status', handleUpdateOrderStatus);
+server.post('/api/orders/:id/status', handleUpdateOrderStatus);
+server.post('/orders/:id/status', handleUpdateOrderStatus);
+
+// =========================================================================
+// WEEK 11: PUSH NOTIFICATION BACKEND ENDPOINTS (Task 01 & Task 02)
+// =========================================================================
+
+/**
+ * Validasi apakah sebuah token merupakan format Expo Push Token asli (bukan simulasi)
+ */
+function isExpoPushToken(token) {
+  if (typeof token !== 'string') return false;
+  const trimmed = token.trim();
+  // Tolak token simulasi
+  if (trimmed.includes('Simulated') || trimmed.includes('simulated')) {
+    return false;
+  }
+  return (
+    (trimmed.startsWith('ExponentPushToken[') || trimmed.startsWith('ExpoPushToken[')) &&
+    trimmed.endsWith(']') &&
+    trimmed.length > 20
+  );
+}
+
+/**
+ * Kirim notifikasi melalui Expo Push Notification Service API
+ * POST https://exp.host/--/api/v2/push/send
+ */
+async function sendExpoPushNotification({ tokens, title, body, data = {} }) {
+  if (!tokens || !tokens.length) {
+    console.warn('[PushNotification WARN] Tidak ada token tujuan yang disertakan.');
+    return { success: false, error: 'Tidak ada token perangkat tujuan.' };
+  }
+
+  // Filter hanya token Expo asli yang valid
+  const validTokens = tokens.filter((t) => isExpoPushToken(t));
+  const simulatedTokens = tokens.filter(
+    (t) => typeof t === 'string' && (t.includes('Simulated') || t.includes('simulated'))
+  );
+
+  if (simulatedTokens.length > 0) {
+    console.warn(
+      `[PushNotification WARN] Menemukan ${simulatedTokens.length} token simulasi. Token simulasi diabaikan karena tidak dapat diproses oleh APNs/FCM:`,
+      simulatedTokens
+    );
+  }
+
+  if (!validTokens.length) {
+    console.error(
+      '[PushNotification ERROR] Tidak ada token Expo asli yang valid untuk dikirim. Pengiriman dibatalkan.'
+    );
+    return {
+      success: false,
+      error: 'Tidak ada token Expo asli yang valid. Token simulasi tidak didukung untuk pengiriman nyata.',
+    };
+  }
+
+  const messages = validTokens.map((token) => ({
+    to: token,
+    sound: 'default',
+    title: title || 'Kedai Tong Djajakarta',
+    body: body || 'Pemberitahuan baru dari Kedai Tong Djajakarta.',
+    data: data || {},
+    channelId: 'default',
+    priority: 'high',
+    badge: 1,
+    _displayInForeground: true,
+  }));
+
+  console.log(`[PushNotification] Mengirim push notification ke ${validTokens.length} token Expo asli:`, validTokens);
+  console.log(`[PushNotification] Detail Judul: "${title}"`);
+  console.log(`[PushNotification] Detail Pesan: "${body}"`);
+  console.log(`[PushNotification] Payload Data:`, JSON.stringify(data));
+
+  try {
+    const response = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        'Accept-Encoding': 'gzip, deflate',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(messages),
+    });
+
+    const result = await response.json();
+    console.log(`[PushNotification] Respon HTTP Expo Status: ${response.status} ${response.statusText || ''}`);
+    console.log('[PushNotification] Respon Mentah Expo:', JSON.stringify(result, null, 2));
+
+    const tickets = Array.isArray(result?.data) ? result.data : [result?.data || result];
+    const ticketErrors = [];
+    const ticketSuccesses = [];
+
+    tickets.forEach((ticket, idx) => {
+      const currentToken = validTokens[idx] || 'Token';
+      if (ticket?.status === 'error') {
+        const errDetail = ticket.details?.error || 'UnknownError';
+        const errMsg = `Token [${currentToken}]: ${ticket.message} (${errDetail})`;
+        console.error(`[PushNotification ERROR] Tiket #${idx + 1} Gagal: ${errMsg}`);
+        ticketErrors.push(errMsg);
+      } else if (ticket?.status === 'ok') {
+        console.log(`[PushNotification SUCCESS] Tiket #${idx + 1} Sukses! ID Tiket Expo: ${ticket.id} untuk ${currentToken}`);
+        ticketSuccesses.push(ticket.id);
+      }
+    });
+
+    const hasAnySuccess = response.ok && ticketSuccesses.length > 0;
+
+    return {
+      success: hasAnySuccess,
+      status: response.status,
+      data: result?.data || result,
+      tickets,
+      errors: ticketErrors.length > 0 ? ticketErrors : undefined,
+    };
+  } catch (error) {
+    console.error(`[PushNotification ERROR] Gagal menghubungi endpoint Expo Push API: ${error.message}`);
+    return {
+      success: false,
+      error: `Gagal menghubungi Expo Push Service: ${error.message}`,
+    };
+  }
+}
+
+/**
+ * POST /api/notifications/register-device (dan /notifications/register-device)
+ * Task 01: Mendaftarkan perangkat dan menyimpan Expo Push Token ke database
+ */
+const handleRegisterDevice = (req, res) => {
+  try {
+    const { pushToken, deviceId, platform, deviceName, userId, userEmail } = req.body || {};
+
+    if (!pushToken || typeof pushToken !== 'string' || !pushToken.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Push token wajib disertakan untuk registrasi perangkat.',
+      });
+    }
+
+    const cleanToken = pushToken.trim();
+    const cleanDeviceId = (deviceId || cleanToken).trim();
+    const cleanPlatform = platform || 'mobile';
+    const cleanDeviceName = deviceName || 'Perangkat Pengguna';
+
+    // Ambil info user dari JWT jika ada Authorization header, atau dari request body
+    let effectiveUserId = userId || null;
+    let effectiveUserEmail = userEmail || null;
+
+    const authHeader = req.headers['authorization'] || req.headers['Authorization'];
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const tokenStr = authHeader.substring(7).trim();
+        const decoded = jwt.verify(tokenStr, JWT_SECRET);
+        if (decoded && decoded.sub) {
+          effectiveUserId = decoded.sub;
+          effectiveUserEmail = decoded.email || effectiveUserEmail;
+        }
+      } catch (_e) {
+        // Abaikan jika token tidak valid / expired, gunakan info dari body
+      }
+    }
+
+    const db = readDb();
+    const devices = db.devices || [];
+
+    // Cek duplikasi: cari berdasarkan pushToken atau deviceId
+    const existingIndex = devices.findIndex(
+      (d) => d.pushToken === cleanToken || (cleanDeviceId && d.deviceId === cleanDeviceId)
+    );
+
+    const now = new Date().toISOString();
+    let savedDevice;
+
+    if (cleanToken.includes('Simulated') || cleanToken.includes('simulated')) {
+      console.warn(`[RegisterDevice WARN] Perangkat mengirimkan token simulasi (tidak valid untuk APNs/FCM): ${cleanToken}`);
+    } else {
+      console.log(`[RegisterDevice SUCCESS] Mendaftarkan Expo Push Token asli: ${cleanToken} (${cleanPlatform} / ${cleanDeviceName}) untuk User: ${effectiveUserEmail || effectiveUserId || 'Anon'}`);
+    }
+
+    if (existingIndex !== -1) {
+      // Perbarui data perangkat yang sudah ada (hindari duplikasi)
+      devices[existingIndex] = {
+        ...devices[existingIndex],
+        pushToken: cleanToken,
+        deviceId: cleanDeviceId,
+        platform: cleanPlatform,
+        deviceName: cleanDeviceName,
+        userId: effectiveUserId || devices[existingIndex].userId,
+        userEmail: effectiveUserEmail || devices[existingIndex].userEmail,
+        status: 'active',
+        updatedAt: now,
+      };
+      savedDevice = devices[existingIndex];
+    } else {
+      // Tambahkan perangkat baru
+      savedDevice = {
+        id: Date.now(),
+        pushToken: cleanToken,
+        deviceId: cleanDeviceId,
+        platform: cleanPlatform,
+        deviceName: cleanDeviceName,
+        userId: effectiveUserId,
+        userEmail: effectiveUserEmail,
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+      };
+      devices.push(savedDevice);
+    }
+
+    db.devices = devices;
+    writeDb(db);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Perangkat dan Expo Push Token berhasil didaftarkan.',
+      device: savedDevice,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: 'Terjadi kesalahan server saat mendaftarkan perangkat.',
+    });
+  }
+};
+
+server.post('/api/notifications/register-device', handleRegisterDevice);
+server.post('/notifications/register-device', handleRegisterDevice);
+
+/**
+ * GET /api/notifications/devices (dan /notifications/devices)
+ * Mengambil daftar perangkat yang terdaftar
+ */
+const handleGetDevices = (req, res) => {
+  try {
+    const db = readDb();
+    const devices = db.devices || [];
+    return res.status(200).json({
+      success: true,
+      data: devices,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: 'Gagal mengambil data perangkat terdaftar.',
+    });
+  }
+};
+
+server.get('/api/notifications/devices', handleGetDevices);
+server.get('/notifications/devices', handleGetDevices);
+
+/**
+ * POST /api/notifications/send (dan /notifications/send)
+ * Task 02: Mengirim push notification ke target pengguna/perangkat melalui Expo Push Service
+ */
+const handleSendNotification = async (req, res) => {
+  try {
+    const { targetUserId, targetPushToken, title, body, data } = req.body || {};
+
+    if (!title || !title.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Judul notifikasi (title) wajib diisi.',
+      });
+    }
+
+    if (!body || !body.trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Isi pesan notifikasi (body) wajib diisi.',
+      });
+    }
+
+    const db = readDb();
+    const devices = db.devices || [];
+
+    // Tentukan target push token
+    let targetTokens = [];
+
+    if (targetPushToken && typeof targetPushToken === 'string') {
+      targetTokens.push(targetPushToken.trim());
+    } else if (targetUserId) {
+      // Ambil token untuk user tertentu
+      const userDevices = devices.filter(
+        (d) => String(d.userId) === String(targetUserId) && d.status === 'active' && d.pushToken
+      );
+      targetTokens = userDevices.map((d) => d.pushToken);
+    } else {
+      // Broadcast ke seluruh perangkat aktif
+      const activeDevices = devices.filter((d) => d.status === 'active' && d.pushToken);
+      targetTokens = activeDevices.map((d) => d.pushToken);
+    }
+
+    // Hilangkan duplikasi token tujuan
+    targetTokens = [...new Set(targetTokens)];
+
+    if (!targetTokens.length) {
+      return res.status(404).json({
+        success: false,
+        error: 'Tidak ditemukan token perangkat aktif untuk target pengiriman.',
+      });
+    }
+
+    // Kirim notifikasi melalui Expo Push Notification Service
+    const pushResult = await sendExpoPushNotification({
+      tokens: targetTokens,
+      title: title.trim(),
+      body: body.trim(),
+      data: data || {},
+    });
+
+    // Simpan riwayat pengiriman notifikasi ke db.json
+    const notifications = db.notifications || [];
+    const notificationLog = {
+      id: Date.now(),
+      title: title.trim(),
+      body: body.trim(),
+      data: data || {},
+      targetCount: targetTokens.length,
+      targetTokens,
+      sentAt: new Date().toISOString(),
+      status: pushResult.success ? 'sent' : 'processed',
+      response: pushResult.data || pushResult.error,
+    };
+    notifications.unshift(notificationLog);
+    db.notifications = notifications;
+
+    // Jika Expo merespons dengan tiket error DeviceNotRegistered, update status perangkat
+    if (Array.isArray(pushResult.data)) {
+      pushResult.data.forEach((ticket, idx) => {
+        if (ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') {
+          const expiredToken = targetTokens[idx];
+          const dev = devices.find((d) => d.pushToken === expiredToken);
+          if (dev) {
+            dev.status = 'inactive';
+            dev.updatedAt = new Date().toISOString();
+          }
+        }
+      });
+      db.devices = devices;
+    }
+
+    writeDb(db);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Permintaan pengiriman notifikasi berhasil diproses.',
+      count: targetTokens.length,
+      tickets: pushResult.data,
+      notification: notificationLog,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: 'Terjadi kesalahan pada server saat mengirim notifikasi.',
+    });
+  }
+};
+
+server.post('/api/notifications/send', handleSendNotification);
+server.post('/notifications/send', handleSendNotification);
+
+/**
+ * GET /api/notifications/history (dan /notifications/history)
+ * Mengambil riwayat pengiriman notifikasi
+ */
+const handleGetNotificationHistory = (req, res) => {
+  try {
+    const db = readDb();
+    const notifications = db.notifications || [];
+    return res.status(200).json({
+      success: true,
+      data: notifications,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      error: 'Gagal mengambil riwayat notifikasi.',
+    });
+  }
+};
+
+server.get('/api/notifications/history', handleGetNotificationHistory);
+server.get('/notifications/history', handleGetNotificationHistory);
 
 // =========================================================================
 // PERTEMUAN 6: TESTING & ERROR SIMULATION MIDDLEWARE FOR GET /menus
@@ -711,8 +1298,10 @@ server.use(router);
 
 // Start Server if run directly
 if (require.main === module) {
-  server.listen(PORT, () => {
-    console.log(`[Kedai Tong Djajakarta API] Server berjalan di http://localhost:${PORT}`);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`[Kedai Tong Djajakarta API] Server berjalan di port ${PORT}`);
+    console.log(`- Local:            http://localhost:${PORT}`);
+    console.log(`- Network (LAN):    http://0.0.0.0:${PORT}`);
     console.log(`- REST API Menus:   GET  http://localhost:${PORT}/menus (Publik)`);
     console.log(`- Register:         POST http://localhost:${PORT}/register (Publik)`);
     console.log(`- Login (JWT):      POST http://localhost:${PORT}/login (Publik)`);

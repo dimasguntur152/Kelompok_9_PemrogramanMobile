@@ -24,18 +24,93 @@
 // lalu ubah nilai BASE_URL di bawah ini.
 // ---------------------------------------------------------------------------
 
-import { Platform } from 'react-native';
+import { Platform, NativeModules } from 'react-native';
+import * as Device from 'expo-device';
 
-const getBaseUrl = () => {
-  if (__DEV__) {
-    // Emulator Android memetakan 10.0.2.2 ke host localhost
-    if (Platform.OS === 'android') {
+/**
+ * Mendapatkan Base URL API Backend Kedai Tong Djajakarta secara dinamis.
+ * 
+ * Prioritas resolusi host:
+ * 1. Environment variable EXPO_PUBLIC_API_URL / EXPO_PUBLIC_API_BASE_URL (dari file .env).
+ * 2. Web browser: menggunakan hostname browser aktif (localhost atau IP LAN laptop).
+ * 3. Mobile (Expo Go di HP fisik): mendeteksi IP laptop pengembang secara otomatis dari
+ *    Expo Constants (hostUri/debuggerHost) dan NativeModules.SourceCode.scriptURL (alamat bundle Metro).
+ * 4. Emulator Android resmi: menggunakan 10.0.2.2 (loopback host).
+ * 5. Fallback: http://localhost:4000.
+ */
+export const getBaseUrl = () => {
+  // 1. Variabel Lingkungan (.env dengan prefix EXPO_PUBLIC_)
+  const envUrl =
+    process.env.EXPO_PUBLIC_API_URL ||
+    process.env.EXPO_PUBLIC_API_BASE_URL ||
+    process.env.EXPO_PUBLIC_BACKEND_URL;
+
+  if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+
+  // 2. Platform Web (browser di laptop/PC)
+  if (Platform.OS === 'web') {
+    const webHost =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : 'localhost';
+    return `http://${webHost}:4000`;
+  }
+
+  // 3. Deteksi host IP laptop pengembang secara dinamis untuk Expo Go di HP fisik
+  let detectedHost = null;
+
+  // 3a. Deteksi dari expo-constants (Expo Go debuggerHost / hostUri)
+  try {
+    const Constants = require('expo-constants').default || require('expo-constants');
+    const hostUri =
+      Constants?.expoConfig?.hostUri ||
+      Constants?.manifest2?.extra?.expoGo?.debuggerHost ||
+      Constants?.manifest?.debuggerHost ||
+      Constants?.manifest2?.extra?.expoClient?.hostUri;
+
+    if (hostUri && typeof hostUri === 'string') {
+      detectedHost = hostUri.split(':')[0];
+    }
+  } catch (_e) {
+    // Abaikan jika tidak tersedia
+  }
+
+  // 3b. Deteksi dari NativeModules.SourceCode.scriptURL (standar bundle URL React Native)
+  if (!detectedHost) {
+    try {
+      const scriptURL = NativeModules?.SourceCode?.scriptURL;
+      if (scriptURL && typeof scriptURL === 'string') {
+        const match = scriptURL.match(/^https?:\/\/([^:/]+)/);
+        if (match && match[1]) {
+          detectedHost = match[1];
+        }
+      }
+    } catch (_e) {
+      // Abaikan jika tidak tersedia
+    }
+  }
+
+  // Jika IP laptop berhasil dideteksi (misal: 192.168.x.x atau 10.x.x.x bukan loopback),
+  // gunakan IP tersebut agar HP fisik dapat mengakses backend port 4000.
+  if (detectedHost && detectedHost !== 'localhost' && detectedHost !== '127.0.0.1') {
+    return `http://${detectedHost}:4000`;
+  }
+
+  // 4. Deteksi Emulator Android vs Perangkat Fisik
+  if (Platform.OS === 'android') {
+    // Emulator Android SDK (Device.isDevice === false) memetakan 10.0.2.2 ke localhost host
+    if (Device?.isDevice === false) {
       return 'http://10.0.2.2:4000';
     }
-    // iOS simulator dan web dapat menggunakan localhost
-    return 'http://localhost:4000';
+    // Jika HP Android fisik tetapi IP belum terbaca, gunakan detectedHost jika ada
+    if (detectedHost) {
+      return `http://${detectedHost}:4000`;
+    }
   }
-  // Production: ganti dengan base URL server yang sudah di-deploy
+
+  // Fallback standar (iOS simulator / default)
   return 'http://localhost:4000';
 };
 
@@ -128,8 +203,9 @@ export const getSimulatedOffline = () => simulatedOffline;
  * }>}
  */
 export const fetchMenus = async (options = {}) => {
+  const currentBaseUrl = getBaseUrl();
   const {
-    url = `${API_BASE_URL}/menus`,
+    url = `${currentBaseUrl}/menus`,
     simulateOffline: optionSimulateOffline,
     timeoutMs = 8000,
     demoDelayMs = 450,
