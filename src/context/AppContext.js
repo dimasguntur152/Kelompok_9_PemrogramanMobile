@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { INITIAL_ORDERS, KEDAI_INFO } from '../data/mockData';
 import { fetchMenus } from '../services/menuService';
 import {
@@ -23,6 +24,8 @@ export const AppProvider = ({ children }) => {
   const [authState, setAuthState] = useState('CHECKING');
   const [currentUser, setCurrentUser] = useState(null);
   const [profilePhoto, setProfilePhoto] = useState(null);
+  const [userProfile, setUserProfile] = useState({ name: '', email: '', photo: null });
+  const [isProfileHydrated, setIsProfileHydrated] = useState(false);
   const [sessionClearedMessage, setSessionClearedMessage] = useState(null);
 
   // Push Notification State (Week 11)
@@ -58,17 +61,53 @@ export const AppProvider = ({ children }) => {
   const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [activeOrderId, setActiveOrderId] = useState('TDJ-001');
 
+  useEffect(() => {
+    if (!isProfileHydrated) return;
+
+    AsyncStorage.setItem('kedai:userProfile', JSON.stringify(userProfile)).catch((error) => {
+      console.warn('Gagal menyimpan profil:', error);
+    });
+  }, [isProfileHydrated, userProfile]);
+
+  const syncUserProfile = (user) => {
+    if (!user) {
+      setUserProfile({ name: '', email: '', photo: null });
+      return;
+    }
+
+    setUserProfile((previous) => {
+      const isSameUser = previous.email?.toLowerCase() === user.email?.toLowerCase();
+      return {
+        name: isSameUser && previous.name ? previous.name : user.name || '',
+        email: user.email || '',
+        photo: isSameUser ? previous.photo : null,
+      };
+    });
+  };
+
+  const updateName = (name) => {
+    const normalizedName = name.trim();
+    if (!normalizedName) return false;
+
+    setUserProfile((previous) => ({ ...previous, name: normalizedName }));
+    setCurrentUser((previous) => previous ? { ...previous, name: normalizedName } : previous);
+    return true;
+  };
+
   // Memuat foto profil aktif dari endpoint MySQL (GET /profile/photo)
   const loadProfilePhoto = async () => {
     try {
       const res = await fetchProfilePhoto();
       if (res && res.success && res.uri) {
         setProfilePhoto(res.uri);
+        setUserProfile((previous) => ({ ...previous, photo: res.uri }));
       } else {
         setProfilePhoto(null);
+        setUserProfile((previous) => ({ ...previous, photo: null }));
       }
     } catch {
       setProfilePhoto(null);
+      setUserProfile((previous) => ({ ...previous, photo: null }));
     }
   };
 
@@ -77,12 +116,30 @@ export const AppProvider = ({ children }) => {
     let isMounted = true;
     const initializeSession = async () => {
       try {
-        const session = await getActiveSession();
+        const [storedProfile, session] = await Promise.all([
+          AsyncStorage.getItem('kedai:userProfile'),
+          getActiveSession(),
+        ]);
         if (!isMounted) return;
+
+        if (storedProfile) {
+          try {
+            const parsedProfile = JSON.parse(storedProfile);
+            setUserProfile({
+              name: typeof parsedProfile.name === 'string' ? parsedProfile.name : '',
+              email: typeof parsedProfile.email === 'string' ? parsedProfile.email : '',
+              photo: typeof parsedProfile.photo === 'string' ? parsedProfile.photo : null,
+            });
+          } catch (error) {
+            console.warn('Gagal memuat profil tersimpan:', error);
+          }
+        }
+        setIsProfileHydrated(true);
 
         if (session && session.user && session.token) {
           setAuthState('AUTHENTICATED');
           setCurrentUser(session.user);
+          syncUserProfile(session.user);
           loadProfilePhoto().catch(() => {});
           registerDevicePushToken(session.user).catch(() => {});
           setCurrentScreen('beranda');
@@ -96,6 +153,7 @@ export const AppProvider = ({ children }) => {
         }
       } catch (error) {
         if (!isMounted) return;
+        setIsProfileHydrated(true);
         setAuthState('UNAUTHENTICATED');
         setCurrentUser(null);
         setCurrentScreen('login');
@@ -340,6 +398,7 @@ export const AppProvider = ({ children }) => {
     if (result.success) {
       setAuthState('AUTHENTICATED');
       setCurrentUser(result.session.user);
+      syncUserProfile(result.session.user);
       loadProfilePhoto().catch(() => {});
       registerDevicePushToken(result.session.user).catch(() => {});
       setSessionClearedMessage(null);
@@ -623,6 +682,8 @@ export const AppProvider = ({ children }) => {
         // Auth & Security state & methods
         authState,
         currentUser,
+        userProfile,
+        updateName,
         profilePhoto,
         setProfilePhoto,
         loadProfilePhoto,

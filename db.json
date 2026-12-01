@@ -491,6 +491,22 @@
       "role": "Civitas Akademika • Kampus 3 UMM",
       "passwordHash": "$2b$10$yV4bqhiJL/S73BRCNntIh.90KqdJMnlRUJkkPQTVFPZJQ8LrzMObG",
       "createdAt": "2026-11-30T14:32:45.164Z"
+    },
+    {
+      "id": 1796054886921,
+      "name": "shafa",
+      "email": "jeno@gmail.com",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$pwaSHZdctLb1//s4TxPvc.OENSe0VFbWG5RhaiYQbTt7KmdeBO7fq",
+      "createdAt": "2026-11-30T16:08:06.921Z"
+    },
+    {
+      "id": 1796055740967,
+      "name": "shaza",
+      "email": "shaza@gmail.com",
+      "role": "Civitas Akademika • Kampus 3 UMM",
+      "passwordHash": "$2b$10$q8i0mRzus/16/5iD9sgXxuGUmgVO0GGad9gdw0DnB4dXk4tnnUiUW",
+      "createdAt": "2026-11-30T16:22:20.967Z"
     }
   ],
   "orders": [
@@ -572,7 +588,7 @@
       ],
       "createdAt": "2026-11-30T14:33:20.543Z",
       "completionNotified": true,
-      "updatedAt": "2026-11-30T15:36:47.439Z"
+      "updatedAt": "2026-11-30T16:20:38.595Z"
     },
     {
       "id": "TDJ-003",
@@ -612,7 +628,7 @@
       ],
       "createdAt": "2026-11-30T14:25:28.434Z",
       "completionNotified": true,
-      "updatedAt": "2026-11-30T15:36:26.670Z"
+      "updatedAt": "2026-12-01T09:09:15.163Z"
     }
   ],
   "devices": [
@@ -627,6 +643,30 @@
       "status": "active",
       "createdAt": "2026-11-30T15:14:06.819Z",
       "updatedAt": "2026-11-30T15:35:01.418Z"
+    },
+    {
+      "id": 1796054901755,
+      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MX4ILNUB]",
+      "deviceId": "web-device",
+      "platform": "web",
+      "deviceName": "Perangkat web",
+      "userId": 1796054886921,
+      "userEmail": "jeno@gmail.com",
+      "status": "active",
+      "createdAt": "2026-11-30T16:08:21.754Z",
+      "updatedAt": "2026-12-01T09:48:55.677Z"
+    },
+    {
+      "id": 1796055150680,
+      "pushToken": "ExponentPushToken[HI5_0tKDBzutae0GXUuCN7]",
+      "deviceId": "22G100",
+      "platform": "ios",
+      "deviceName": "iPhone",
+      "userId": 1796054886921,
+      "userEmail": "jeno@gmail.com",
+      "status": "active",
+      "createdAt": "2026-11-30T16:12:30.679Z",
+      "updatedAt": "2026-12-01T09:48:20.996Z"
     }
   ],
   "notifications": [

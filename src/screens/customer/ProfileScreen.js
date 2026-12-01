@@ -8,6 +8,7 @@ import {
   Modal,
   Image,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -17,8 +18,10 @@ import { CameraModal } from '../../components/CameraModal';
 import { uploadProfilePhoto } from '../../services/profilePhotoService';
 
 export const ProfileScreen = () => {
-  const { currentUser, logout, profilePhoto, loadProfilePhoto, navigateTo } = useApp();
+  const { currentUser, userProfile, updateName, logout, profilePhoto, loadProfilePhoto, navigateTo } = useApp();
+  const displayedProfilePhoto = profilePhoto || userProfile?.photo;
   const [activeModal, setActiveModal] = useState(null); // 'account' | 'help' | 'about' | 'logout' | null
+  const [nameDraft, setNameDraft] = useState(userProfile?.name || '');
   const [cameraModalVisible, setCameraModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStatusMessage, setUploadStatusMessage] = useState(null);
@@ -104,13 +107,13 @@ export const ProfileScreen = () => {
           disabled={isUploading}
           accessibilityRole="button"
           accessibilityLabel={
-            profilePhoto ? 'Ubah foto profil' : 'Ambil foto profil'
+            displayedProfilePhoto ? 'Ubah foto profil' : 'Ambil foto profil'
           }
         >
           <View style={styles.avatarWrapper}>
-            {profilePhoto ? (
+            {displayedProfilePhoto ? (
               <Image
-                source={{ uri: profilePhoto }}
+                source={{ uri: displayedProfilePhoto }}
                 style={styles.avatarImage}
                 resizeMode="cover"
                 accessibilityLabel="Foto Profil Pengguna"
@@ -125,10 +128,28 @@ export const ProfileScreen = () => {
         </TouchableOpacity>
 
         <Text style={styles.userName}>
-          {currentUser?.name || 'Civitas UMM'}
+          {userProfile?.name || 'Civitas UMM'}
         </Text>
+        <View style={styles.nameEditor}>
+          <TextInput
+            style={styles.nameInput}
+            value={nameDraft}
+            onChangeText={setNameDraft}
+            placeholder="Nama baru"
+            accessibilityLabel="Nama profil"
+            returnKeyType="done"
+          />
+          <TouchableOpacity
+            style={styles.updateNameButton}
+            onPress={() => updateName(nameDraft)}
+            accessibilityRole="button"
+            accessibilityLabel="Simpan nama profil"
+          >
+            <Text style={styles.updateNameButtonText}>Simpan Nama</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={styles.userEmail}>
-          {currentUser?.email || 'civitas@umm.ac.id'}
+          {userProfile?.email || currentUser?.email || 'civitas@umm.ac.id'}
         </Text>
 
         <View style={styles.roleBadge}>
@@ -205,7 +226,7 @@ export const ProfileScreen = () => {
               disabled={isUploading}
               activeOpacity={0.8}
               accessibilityRole="button"
-              accessibilityLabel={profilePhoto ? 'Buka Kamera (Ubah Foto Profil)' : 'Buka Kamera (Ambil Foto Profil)'}
+              accessibilityLabel={displayedProfilePhoto ? 'Buka Kamera (Ubah Foto Profil)' : 'Buka Kamera (Ambil Foto Profil)'}
             >
               <Ionicons
                 name="camera"
@@ -214,7 +235,7 @@ export const ProfileScreen = () => {
                 style={{ marginRight: 8 }}
               />
               <Text style={styles.cameraButtonText}>
-                {profilePhoto ? 'Buka Kamera • Ubah Foto Profil' : 'Buka Kamera • Ambil Foto Profil'}
+                {displayedProfilePhoto ? 'Buka Kamera • Ubah Foto Profil' : 'Buka Kamera • Ambil Foto Profil'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -351,7 +372,7 @@ export const ProfileScreen = () => {
             <View style={styles.modalRow}>
               <Text style={styles.modalLabel}>Nama:</Text>
               <Text style={styles.modalVal}>
-                {currentUser?.name || 'Civitas UMM'}
+                {userProfile?.name || 'Civitas UMM'}
               </Text>
             </View>
             <View style={styles.modalRow}>
@@ -639,6 +660,35 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textPrimary,
     marginBottom: 4,
+  },
+  nameEditor: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    gap: 8,
+  },
+  nameInput: {
+    flex: 1,
+    minWidth: 0,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: colors.textPrimary,
+  },
+  updateNameButton: {
+    minHeight: 40,
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+  },
+  updateNameButtonText: {
+    color: colors.textInverse,
+    fontSize: 12,
+    fontWeight: '700',
   },
   userEmail: {
     fontSize: 13,

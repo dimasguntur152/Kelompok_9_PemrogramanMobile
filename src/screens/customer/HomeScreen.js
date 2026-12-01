@@ -14,7 +14,7 @@ import { colors } from '../../theme/colors';
 import { KEDAI_INFO } from '../../data/mockData';
 
 export const HomeScreen = () => {
-  const { navigateTo } = useApp();
+  const { navigateTo, userProfile } = useApp();
   const [showStoryModal, setShowStoryModal] = useState(false);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [carouselWidth, setCarouselWidth] = useState(360);
@@ -63,6 +63,10 @@ export const HomeScreen = () => {
         if (w > 0) setCarouselWidth(w);
       }}
     >
+      <Text style={styles.welcomeText}>
+        Halo, {userProfile?.name || 'Tong Family'}
+      </Text>
+
       {/* ================================================== */}
       {/* 1. HERO / BANNER CAROUSEL (TEPAT 2 PAPAN IKLAN)    */}
       {/* ================================================== */}
@@ -364,6 +368,13 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingBottom: 24,
+  },
+  welcomeText: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+    marginHorizontal: 16,
+    marginTop: 12,
   },
 
   // Carousel Styles
