@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { AppProvider } from './src/context/AppContext';
 import { AppRoot } from './src/AppRoot';
+import { logPerformanceSnapshot } from './src/utils/performanceMonitor';
 
 export default function App() {
   useEffect(() => {
@@ -10,6 +11,7 @@ export default function App() {
         console.log('Aplikasi masuk ke Foreground');
       } else if (nextAppState === 'background') {
         console.log('Aplikasi masuk ke Background');
+        logPerformanceSnapshot('AppState:background');
       } else if (nextAppState === 'inactive') {
         console.log('Aplikasi masuk ke status Inactive');
       }

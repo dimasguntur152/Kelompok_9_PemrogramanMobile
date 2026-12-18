@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { getBaseUrl, API_BASE_URL } from '../services/menuService';
+import { getBaseUrl } from '../services/menuService';
 import { getItem } from '../services/secureStoreService';
 import { pickImageFromGallery } from '../utils/imagePicker';
 

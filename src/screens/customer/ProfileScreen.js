@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -27,27 +27,45 @@ export const ProfileScreen = () => {
   const [uploadStatusMessage, setUploadStatusMessage] = useState(null);
   const [cameraError, setCameraError] = useState(null);
 
+  const isMountedRef = useRef(true);
+  const statusTimerRef = useRef(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (statusTimerRef.current) {
+        clearTimeout(statusTimerRef.current);
+        statusTimerRef.current = null;
+      }
+    };
+  }, []);
+
   // Ambil foto profil aktif dari database MySQL saat halaman Profil dibuka
   useEffect(() => {
     if (loadProfilePhoto) {
       loadProfilePhoto();
     }
-  }, []);
+  }, [loadProfilePhoto]);
 
-  const handleConfirmLogout = async () => {
+  const handleConfirmLogout = useCallback(async () => {
     setActiveModal(null);
     await logout();
-  };
+  }, [logout]);
 
   // Buka kamera saat tombol "Buka Kamera..." atau avatar ditekan
-  const handleOpenCam = () => {
+  const handleOpenCam = useCallback(() => {
     setCameraError(null);
     setUploadStatusMessage(null);
     setCameraModalVisible(true);
-  };
+  }, []);
+
+  const handleCloseCam = useCallback(() => {
+    setCameraModalVisible(false);
+  }, []);
 
   // Alur setelah user mengambil foto di kamera dan memilih "Gunakan Foto"
-  const handlePhotoCaptured = async (capturedPhotoSource) => {
+  const handlePhotoCaptured = useCallback(async (capturedPhotoSource) => {
     setIsUploading(true);
     setUploadStatusMessage(null);
     setCameraError(null);
@@ -55,6 +73,7 @@ export const ProfileScreen = () => {
     try {
       // Kirim foto ke endpoint POST /profile/photo (multipart/form-data, Bearer Token)
       const result = await uploadProfilePhoto(capturedPhotoSource);
+      if (!isMountedRef.current) return;
 
       if (result.success) {
         // 1. Tampilkan feedback berhasil
@@ -68,9 +87,17 @@ export const ProfileScreen = () => {
         if (loadProfilePhoto) {
           await loadProfilePhoto();
         }
-        // Bersihkan status pesan setelah 4 detik
-        setTimeout(() => {
-          setUploadStatusMessage(null);
+        if (!isMountedRef.current) return;
+
+        // Bersihkan status pesan setelah 4 detik (dengan cleanup timer aman)
+        if (statusTimerRef.current) {
+          clearTimeout(statusTimerRef.current);
+        }
+        statusTimerRef.current = setTimeout(() => {
+          statusTimerRef.current = null;
+          if (isMountedRef.current) {
+            setUploadStatusMessage(null);
+          }
         }, 4000);
       } else {
         setCameraModalVisible(false);
@@ -80,7 +107,8 @@ export const ProfileScreen = () => {
           message: result.message || 'Gagal menyimpan foto profil',
         });
       }
-    } catch (err) {
+    } catch (_err) {
+      if (!isMountedRef.current) return;
       setCameraModalVisible(false);
       setUploadStatusMessage(null);
       setCameraError({
@@ -88,9 +116,11 @@ export const ProfileScreen = () => {
         message: 'Foto belum dapat disimpan ke server. Pastikan backend API sedang berjalan lalu coba lagi.',
       });
     } finally {
-      setIsUploading(false);
+      if (isMountedRef.current) {
+        setIsUploading(false);
+      }
     }
-  };
+  }, [loadProfilePhoto]);
 
   return (
     <ScrollView
@@ -245,7 +275,7 @@ export const ProfileScreen = () => {
       {/* Modal Akses Kamera (Direct Web/Mobile Camera Viewfinder via expo-camera CameraView) */}
       <CameraModal
         visible={cameraModalVisible}
-        onClose={() => setCameraModalVisible(false)}
+        onClose={handleCloseCam}
         onPhotoCaptured={handlePhotoCaptured}
         isUploading={isUploading}
       />

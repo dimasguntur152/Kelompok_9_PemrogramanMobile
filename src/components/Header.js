@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,20 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useApp } from '../context/AppContext';
 import { colors } from '../theme/colors';
 
-export const Header = ({
+const HeaderComponent = ({
   title,
   subtitle,
   showBack = false,
   isHomeHeader = false,
   rightAction,
+  goBack,
+  navigateTo,
 }) => {
-  const { goBack, navigateTo } = useApp();
+  const handleOpenLocation = useCallback(() => {
+    if (navigateTo) navigateTo('lokasi_kedai');
+  }, [navigateTo]);
 
   if (isHomeHeader) {
     return (
@@ -32,7 +35,7 @@ export const Header = ({
           />
           <TouchableOpacity
             style={styles.homeTitleContainer}
-            onPress={() => navigateTo('lokasi_kedai')}
+            onPress={handleOpenLocation}
             activeOpacity={0.75}
             accessibilityRole="button"
             accessibilityLabel="Buka Peta & Lokasi Kedai"
@@ -61,7 +64,7 @@ export const Header = ({
         <View style={styles.homeRightRow}>
           <TouchableOpacity
             style={styles.badgeContainer}
-            onPress={() => navigateTo('lokasi_kedai')}
+            onPress={handleOpenLocation}
             activeOpacity={0.75}
             accessibilityRole="button"
             accessibilityLabel="Buka Lokasi Kedai"
@@ -108,6 +111,8 @@ export const Header = ({
     </View>
   );
 };
+
+export const Header = memo(HeaderComponent);
 
 const styles = StyleSheet.create({
   homeHeader: {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -77,34 +77,56 @@ export const NotificationScreen = () => {
   const [isSending, setIsSending] = useState(false);
   const [sendResult, setSendResult] = useState(null);
   const [historyList, setHistoryList] = useState([]);
-  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [copiedToken, setCopiedToken] = useState(false);
+
+  const isMountedRef = useRef(true);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Periksa izin saat screen dibuka
   const checkPermission = useCallback(async () => {
     const perm = await requestNotificationPermission();
+    if (!isMountedRef.current) return;
     setPermissionInfo(perm);
   }, []);
 
   // Muat riwayat notifikasi dari server
-  const loadHistory = useCallback(async () => {
-    setIsLoadingHistory(true);
+  const fetchHistory = useCallback(async () => {
     try {
       const res = await fetchNotificationHistory();
+      if (!isMountedRef.current) return;
       if (res.success) {
         setHistoryList(res.data || []);
       }
     } catch (_err) {
       // Handled gracefully
     } finally {
-      setIsLoadingHistory(false);
+      if (isMountedRef.current) {
+        setIsLoadingHistory(false);
+      }
     }
   }, []);
 
+  const loadHistory = useCallback(() => {
+    setIsLoadingHistory(true);
+    return fetchHistory();
+  }, [fetchHistory]);
+
   useEffect(() => {
     checkPermission();
-    loadHistory();
-  }, [checkPermission, loadHistory]);
+    Promise.resolve().then(fetchHistory);
+  }, [checkPermission, fetchHistory]);
 
   // Handler: Mendaftarkan perangkat & token (Task 01)
   const handleRegisterDevice = async () => {
@@ -112,6 +134,7 @@ export const NotificationScreen = () => {
     setSendResult(null);
     try {
       const res = await registerDevicePushToken(currentUser);
+      if (!isMountedRef.current) return;
       if (res && res.success) {
         setPermissionInfo({ granted: true, status: 'granted' });
         setSendResult({
@@ -127,13 +150,16 @@ export const NotificationScreen = () => {
         });
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       setSendResult({
         type: 'error',
         title: 'Error Registrasi',
         message: err.message,
       });
     } finally {
-      setIsRegistering(false);
+      if (isMountedRef.current) {
+        setIsRegistering(false);
+      }
     }
   };
 
@@ -155,6 +181,7 @@ export const NotificationScreen = () => {
         targetPushToken: pushToken || undefined,
         targetUserId: currentUser?.id || undefined,
       });
+      if (!isMountedRef.current) return;
 
       if (res.success) {
         // Tampilkan juga notifikasi lokal on-device agar penguji di emulator/browser dapat melihatnya langsung
@@ -163,6 +190,7 @@ export const NotificationScreen = () => {
           body: bodyToSend,
           data: dataToSend,
         });
+        if (!isMountedRef.current) return;
 
         setSendResult({
           type: 'success',
@@ -181,13 +209,16 @@ export const NotificationScreen = () => {
         });
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       setSendResult({
         type: 'error',
         title: 'Kesalahan Jaringan',
         message: err.message || 'Tidak dapat terhubung ke server Kedai Tong.',
       });
     } finally {
-      setIsSending(false);
+      if (isMountedRef.current) {
+        setIsSending(false);
+      }
     }
   };
 
@@ -202,7 +233,15 @@ export const NotificationScreen = () => {
   const handleCopyToken = () => {
     if (!pushToken) return;
     setCopiedToken(true);
-    setTimeout(() => setCopiedToken(false), 2500);
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      copyTimerRef.current = null;
+      if (isMountedRef.current) {
+        setCopiedToken(false);
+      }
+    }, 2500);
   };
 
   return (

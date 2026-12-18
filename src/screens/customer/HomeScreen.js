@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,55 +13,77 @@ import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
 import { KEDAI_INFO } from '../../data/mockData';
 
+// 1. Tepat 2 Papan Iklan (Banners) — didefinisikan statis agar tidak dialokasikan ulang setiap render
+const BANNERS = [
+  {
+    id: 'banner_team',
+    image: require('../../../assets/banner-team.jpg'),
+    accessibilityLabel: 'Promosi Tim Kelompok Kedai Tong Djajakarta',
+  },
+  {
+    id: 'banner_bestseller',
+    image: require('../../../assets/banner-bestseller.jpg'),
+    accessibilityLabel: 'Promosi Menu Best Seller Kopi Susu Mantap dan Matcha',
+  },
+];
+
+// 2. Categories Data with clean simple icons
+const CATEGORIES_LIST = [
+  { id: 'Semua', name: 'Semua', icon: 'grid-outline' },
+  { id: 'Kopi', name: 'Kopi', icon: 'cafe-outline' },
+  { id: 'Non-Kopi', name: 'Non-Kopi', icon: 'color-filter-outline' },
+  { id: 'Makanan', name: 'Makanan', icon: 'restaurant-outline' },
+  { id: 'Lain-lain', name: 'Lain-lain', icon: 'ellipsis-horizontal-circle-outline' },
+];
+
+const STORY_EXCERPT = KEDAI_INFO.storyContent.split('\n\n')[0];
+
 export const HomeScreen = () => {
   const { navigateTo, userProfile } = useApp();
   const [showStoryModal, setShowStoryModal] = useState(false);
   const [carouselIndex, setCarouselIndex] = useState(0);
   const [carouselWidth, setCarouselWidth] = useState(360);
-  const carouselScrollRef = useRef(null);
-
-  // 1. Tepat 2 Papan Iklan (Banners)
-  // Banner 1: Foto Promosi Tim Kelompok Kedai Tong Djajakarta
-  // Banner 2: Foto Promosi Menu Best Seller (Matcha & Kopi Susu Mantap)
-  const banners = [
-    {
-      id: 'banner_team',
-      image: require('../../../assets/banner-team.jpg'),
-      accessibilityLabel: 'Promosi Tim Kelompok Kedai Tong Djajakarta',
+  const handleCategoryPress = useCallback(
+    (categoryName) => {
+      navigateTo('menu', { category: categoryName });
     },
-    {
-      id: 'banner_bestseller',
-      image: require('../../../assets/banner-bestseller.jpg'),
-      accessibilityLabel: 'Promosi Menu Best Seller Kopi Susu Mantap dan Matcha',
-    },
-  ];
+    [navigateTo]
+  );
 
-  // 2. Categories Data with clean simple icons
-  const categoriesList = [
-    { id: 'Semua', name: 'Semua', icon: 'grid-outline' },
-    { id: 'Kopi', name: 'Kopi', icon: 'cafe-outline' },
-    { id: 'Non-Kopi', name: 'Non-Kopi', icon: 'color-filter-outline' },
-    { id: 'Makanan', name: 'Makanan', icon: 'restaurant-outline' },
-    { id: 'Lain-lain', name: 'Lain-lain', icon: 'ellipsis-horizontal-circle-outline' },
-  ];
-
-  const handleCategoryPress = (categoryName) => {
-    navigateTo('menu', { category: categoryName });
-  };
+  const handleOpenLokasi = useCallback(() => {
+    navigateTo('lokasi_kedai');
+  }, [navigateTo]);
 
   const cardWidth = Math.max(carouselWidth - 32, 280);
   // Rasio gambar 385 x 257 (1.498) agar foto presisi dan tidak terpotong sembarangan
   const bannerHeight = Math.round(cardWidth * (257 / 385));
+
+  const handleLayout = useCallback((e) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 0) {
+      setCarouselWidth((prev) => (prev === w ? prev : w));
+    }
+  }, []);
+
+  const handleCarouselScroll = useCallback(
+    (e) => {
+      const offsetX = e.nativeEvent.contentOffset.x;
+      const index = Math.round(offsetX / (cardWidth + 12));
+      if (index >= 0 && index < BANNERS.length) {
+        setCarouselIndex((previousIndex) =>
+          previousIndex === index ? previousIndex : index
+        );
+      }
+    },
+    [cardWidth]
+  );
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
       showsVerticalScrollIndicator={false}
-      onLayout={(e) => {
-        const w = e.nativeEvent.layout.width;
-        if (w > 0) setCarouselWidth(w);
-      }}
+      onLayout={handleLayout}
     >
       <Text style={styles.welcomeText}>
         Halo, {userProfile?.name || 'Tong Family'}
@@ -72,23 +94,16 @@ export const HomeScreen = () => {
       {/* ================================================== */}
       <View style={styles.carouselSection}>
         <ScrollView
-          ref={carouselScrollRef}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           snapToInterval={cardWidth + 12}
           decelerationRate="fast"
           contentContainerStyle={styles.carouselScrollContent}
-          onScroll={(e) => {
-            const offsetX = e.nativeEvent.contentOffset.x;
-            const index = Math.round(offsetX / (cardWidth + 12));
-            if (index !== carouselIndex && index >= 0 && index < banners.length) {
-              setCarouselIndex(index);
-            }
-          }}
-          scrollEventThrottle={16}
+          onScroll={handleCarouselScroll}
+          scrollEventThrottle={32}
         >
-          {banners.map((banner) => (
+          {BANNERS.map((banner) => (
             <View
               key={banner.id}
               style={[styles.bannerCard, { width: cardWidth, height: bannerHeight }]}
@@ -105,9 +120,9 @@ export const HomeScreen = () => {
 
         {/* Carousel Pagination Dots (Tepat 2 Titik) */}
         <View style={styles.dotsRow}>
-          {banners.map((_, idx) => (
+          {BANNERS.map((banner, idx) => (
             <View
-              key={idx}
+              key={banner.id}
               style={[
                 styles.dot,
                 carouselIndex === idx && styles.dotActive,
@@ -143,7 +158,7 @@ export const HomeScreen = () => {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoriesScrollContent}
         >
-          {categoriesList.map((cat) => (
+          {CATEGORIES_LIST.map((cat) => (
             <TouchableOpacity
               key={cat.id}
               style={styles.categoryCard}
@@ -199,7 +214,7 @@ export const HomeScreen = () => {
 
         {/* Story Text */}
         <Text style={styles.storyParagraph}>
-          {KEDAI_INFO.storyContent.split('\n\n')[0]}
+          {STORY_EXCERPT}
         </Text>
 
         {/* P2MW Badge Box */}
@@ -234,7 +249,7 @@ export const HomeScreen = () => {
 
           <TouchableOpacity
             style={styles.storyLocationMini}
-            onPress={() => navigateTo('lokasi_kedai')}
+            onPress={handleOpenLokasi}
             activeOpacity={0.75}
             accessibilityRole="button"
             accessibilityLabel="Buka Peta & Lokasi Kedai"
@@ -261,7 +276,7 @@ export const HomeScreen = () => {
       {/* ================================================== */}
       <TouchableOpacity
         style={styles.locationBannerCard}
-        onPress={() => navigateTo('lokasi_kedai')}
+        onPress={handleOpenLokasi}
         activeOpacity={0.85}
         accessibilityRole="button"
         accessibilityLabel="Buka Peta Lokasi Kedai & Geofencing"

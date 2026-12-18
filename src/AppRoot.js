@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -13,6 +13,7 @@ import { useApp } from './context/AppContext';
 import { Header } from './components/Header';
 import { BottomTab } from './components/BottomTab';
 import { ResponsiveWrapper } from './components/ResponsiveWrapper';
+import { RenderProfiler, markScreenTransition } from './utils/performanceMonitor';
 
 // Auth Screens
 import { LoginScreen } from './screens/auth/LoginScreen';
@@ -37,15 +38,171 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from './theme/colors';
 
+const getScreenConfig = (currentScreen, activeOrderNumber) => {
+  switch (currentScreen) {
+    case 'beranda':
+      return {
+        title: 'Tong Djajakarta',
+        isHomeHeader: true,
+        showHeader: true,
+        showBottomTab: true,
+        Component: HomeScreen,
+      };
+    case 'aktivitas':
+      return {
+        title: 'Aktivitas',
+        subtitle: 'Riwayat Pesanan Kedai Tong Djajakarta',
+        showBack: false,
+        showHeader: true,
+        showBottomTab: true,
+        Component: ActivityScreen,
+      };
+    case 'profil':
+      return {
+        title: 'Profil',
+        subtitle: 'Informasi Akun Civitas Kampus 3 UMM',
+        showBack: false,
+        showHeader: true,
+        showBottomTab: true,
+        Component: ProfileScreen,
+      };
+    case 'menu':
+      return {
+        title: 'Menu',
+        subtitle: 'Pilihan menu Tong Djajakarta untuk aktivitasmu',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: MenuScreen,
+      };
+    case 'cart':
+      return {
+        title: 'Keranjang',
+        subtitle: 'Periksa & atur jumlah menu pesanan',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: CartScreen,
+      };
+    case 'checkout':
+      return {
+        title: 'Checkout',
+        subtitle: 'Pilih metode penerimaan & lokasi pengantaran',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: CheckoutScreen,
+      };
+    case 'payment':
+      return {
+        title: 'Pembayaran',
+        subtitle: 'Selesaikan transaksi dengan scan QRIS resmi',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: PaymentScreen,
+      };
+    case 'order_success':
+      return {
+        title: 'Pesanan Berhasil',
+        showBack: false,
+        showHeader: true,
+        showBottomTab: false,
+        Component: OrderSuccessScreen,
+      };
+    case 'order_detail':
+      return {
+        title: 'Detail Pesanan',
+        subtitle: activeOrderNumber || '#TDJ-001',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: OrderDetailScreen,
+      };
+    case 'order_track':
+      return {
+        title: 'Lacak Pesanan',
+        subtitle: activeOrderNumber || '#TDJ-001',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: OrderTrackScreen,
+      };
+    case 'order_chat':
+      return {
+        title: `Chat Pesanan ${activeOrderNumber || '#TDJ-001'}`,
+        subtitle: 'Komunikasi langsung dengan dapur kedai',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: OrderChatScreen,
+      };
+    case 'order_finished':
+      return {
+        title: 'Pesanan Selesai',
+        showBack: false,
+        showHeader: true,
+        showBottomTab: false,
+        Component: OrderFinishedScreen,
+      };
+    case 'lokasi_kedai':
+      return {
+        title: 'Lokasi Kedai',
+        subtitle: 'GPS, Peta & Geofencing Outlet',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: true,
+        Component: LocationScreen,
+      };
+    case 'notifikasi':
+      return {
+        title: 'Push Notification',
+        subtitle: 'Pendaftaran Token & Pengiriman Server',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: true,
+        Component: NotificationScreen,
+      };
+    default:
+      return {
+        title: 'Tong Djajakarta',
+        isHomeHeader: true,
+        showHeader: true,
+        showBottomTab: true,
+        Component: HomeScreen,
+      };
+  }
+};
+
 export const AppRoot = () => {
   const {
     currentScreen,
+    activeTab,
     activeOrder,
     authState,
     latestInAppNotification,
     dismissInAppNotification,
     handleNotificationNavigation,
+    goBack,
+    navigateTo,
+    switchTab,
   } = useApp();
+
+  useEffect(() => {
+    markScreenTransition(currentScreen);
+  }, [currentScreen]);
+
+  const activeOrderNumber = activeOrder?.orderNumber;
+  const screenConfig = useMemo(
+    () => getScreenConfig(currentScreen, activeOrderNumber),
+    [currentScreen, activeOrderNumber]
+  );
+
+  const handleBannerPress = useCallback(() => {
+    const data = latestInAppNotification?.data;
+    dismissInAppNotification();
+    if (data) handleNotificationNavigation(data);
+  }, [latestInAppNotification, dismissInAppNotification, handleNotificationNavigation]);
 
   // 1. Session Verification State
   if (authState === 'CHECKING') {
@@ -75,7 +232,9 @@ export const AppRoot = () => {
           />
           <View style={styles.screenContainer}>
             <View style={styles.contentArea}>
-              <AuthComponent />
+              <RenderProfiler id={`Auth:${isRegister ? 'register' : 'login'}`}>
+                <AuthComponent />
+              </RenderProfiler>
             </View>
           </View>
         </SafeAreaView>
@@ -84,142 +243,6 @@ export const AppRoot = () => {
   }
 
   // 3. Authenticated State: Full Access to Kedai Tong Djajakarta
-  const getScreenConfig = () => {
-    switch (currentScreen) {
-      case 'beranda':
-        return {
-          title: 'Tong Djajakarta',
-          isHomeHeader: true,
-          showHeader: true,
-          showBottomTab: true,
-          Component: HomeScreen,
-        };
-      case 'aktivitas':
-        return {
-          title: 'Aktivitas',
-          subtitle: 'Riwayat Pesanan Kedai Tong Djajakarta',
-          showBack: false,
-          showHeader: true,
-          showBottomTab: true,
-          Component: ActivityScreen,
-        };
-      case 'profil':
-        return {
-          title: 'Profil',
-          subtitle: 'Informasi Akun Civitas Kampus 3 UMM',
-          showBack: false,
-          showHeader: true,
-          showBottomTab: true,
-          Component: ProfileScreen,
-        };
-      case 'menu':
-        return {
-          title: 'Menu',
-          subtitle: 'Pilihan menu Tong Djajakarta untuk aktivitasmu',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: MenuScreen,
-        };
-      case 'cart':
-        return {
-          title: 'Keranjang',
-          subtitle: 'Periksa & atur jumlah menu pesanan',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: CartScreen,
-        };
-      case 'checkout':
-        return {
-          title: 'Checkout',
-          subtitle: 'Pilih metode penerimaan & lokasi pengantaran',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: CheckoutScreen,
-        };
-      case 'payment':
-        return {
-          title: 'Pembayaran',
-          subtitle: 'Selesaikan transaksi dengan scan QRIS resmi',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: PaymentScreen,
-        };
-      case 'order_success':
-        return {
-          title: 'Pesanan Berhasil',
-          showBack: false,
-          showHeader: true,
-          showBottomTab: false,
-          Component: OrderSuccessScreen,
-        };
-      case 'order_detail':
-        return {
-          title: 'Detail Pesanan',
-          subtitle: activeOrder?.orderNumber || '#TDJ-001',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: OrderDetailScreen,
-        };
-      case 'order_track':
-        return {
-          title: 'Lacak Pesanan',
-          subtitle: activeOrder?.orderNumber || '#TDJ-001',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: OrderTrackScreen,
-        };
-      case 'order_chat':
-        return {
-          title: `Chat Pesanan ${activeOrder?.orderNumber || '#TDJ-001'}`,
-          subtitle: 'Komunikasi langsung dengan dapur kedai',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: false,
-          Component: OrderChatScreen,
-        };
-      case 'order_finished':
-        return {
-          title: 'Pesanan Selesai',
-          showBack: false,
-          showHeader: true,
-          showBottomTab: false,
-          Component: OrderFinishedScreen,
-        };
-      case 'lokasi_kedai':
-        return {
-          title: 'Lokasi Kedai',
-          subtitle: 'GPS, Peta & Geofencing Outlet',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: true,
-          Component: LocationScreen,
-        };
-      case 'notifikasi':
-        return {
-          title: 'Push Notification',
-          subtitle: 'Pendaftaran Token & Pengiriman Server',
-          showBack: true,
-          showHeader: true,
-          showBottomTab: true,
-          Component: NotificationScreen,
-        };
-      default:
-        return {
-          title: 'Tong Djajakarta',
-          isHomeHeader: true,
-          showHeader: true,
-          showBottomTab: true,
-          Component: HomeScreen,
-        };
-    }
-  };
-
   const {
     title,
     subtitle,
@@ -228,7 +251,7 @@ export const AppRoot = () => {
     showHeader,
     showBottomTab,
     Component,
-  } = getScreenConfig();
+  } = screenConfig;
 
   return (
     <ResponsiveWrapper>
@@ -245,6 +268,8 @@ export const AppRoot = () => {
               subtitle={subtitle}
               showBack={showBack}
               isHomeHeader={isHomeHeader}
+              goBack={goBack}
+              navigateTo={navigateTo}
             />
           )}
 
@@ -252,11 +277,7 @@ export const AppRoot = () => {
             <TouchableOpacity
               style={styles.inAppBanner}
               activeOpacity={0.9}
-              onPress={() => {
-                const data = latestInAppNotification.data;
-                dismissInAppNotification();
-                if (data) handleNotificationNavigation(data);
-              }}
+              onPress={handleBannerPress}
               accessibilityRole="button"
               accessibilityLabel="Buka halaman dari notifikasi"
             >
@@ -273,7 +294,7 @@ export const AppRoot = () => {
               </View>
               <TouchableOpacity
                 style={styles.inAppBannerClose}
-                onPress={() => dismissInAppNotification()}
+                onPress={dismissInAppNotification}
                 accessibilityRole="button"
                 accessibilityLabel="Tutup notifikasi"
               >
@@ -283,10 +304,12 @@ export const AppRoot = () => {
           )}
 
           <View style={styles.contentArea}>
-            <Component />
+            <RenderProfiler id={`Screen:${currentScreen}`}>
+              <Component />
+            </RenderProfiler>
           </View>
 
-          {showBottomTab && <BottomTab />}
+          {showBottomTab && <BottomTab activeTab={activeTab} switchTab={switchTab} />}
         </View>
       </SafeAreaView>
     </ResponsiveWrapper>

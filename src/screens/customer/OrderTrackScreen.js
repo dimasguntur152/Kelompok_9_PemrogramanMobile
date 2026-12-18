@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,68 @@ import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
 import { updateOrderStatusOnServer } from '../../services/notificationService';
 
+const DELIVERY_STEPS = [
+  {
+    key: 'Menunggu',
+    title: 'Menunggu',
+    desc: 'Pesanan telah diterima kedai & menunggu antrean dapur',
+    icon: 'time-outline',
+    activeIcon: 'time',
+  },
+  {
+    key: 'Diproses',
+    title: 'Diproses',
+    desc: 'Makanan/minuman sedang disiapkan oleh barista & dapur',
+    icon: 'flame-outline',
+    activeIcon: 'flame',
+  },
+  {
+    key: 'Sedang Diantar',
+    title: 'Sedang Diantar',
+    desc: 'Kurir kampus sedang menuju ke lokasi ruangan Anda',
+    icon: 'bicycle-outline',
+    activeIcon: 'bicycle',
+  },
+  {
+    key: 'Selesai',
+    title: 'Selesai',
+    desc: 'Pesanan telah diterima dengan baik oleh pemesan',
+    icon: 'checkmark-done-circle-outline',
+    activeIcon: 'checkmark-done-circle',
+  },
+];
+
+const PICKUP_STEPS = [
+  {
+    key: 'Menunggu',
+    title: 'Menunggu',
+    desc: 'Pesanan telah diterima kedai & menunggu antrean dapur',
+    icon: 'time-outline',
+    activeIcon: 'time',
+  },
+  {
+    key: 'Diproses',
+    title: 'Diproses',
+    desc: 'Makanan/minuman sedang disiapkan di dapur basement',
+    icon: 'flame-outline',
+    activeIcon: 'flame',
+  },
+  {
+    key: 'Siap Diambil',
+    title: 'Siap Diambil',
+    desc: 'Pesanan siap diambil di meja kasir Kedai Tong Djajakarta',
+    icon: 'storefront-outline',
+    activeIcon: 'storefront',
+  },
+  {
+    key: 'Selesai',
+    title: 'Selesai',
+    desc: 'Pesanan telah diambil oleh pemesan',
+    icon: 'checkmark-done-circle-outline',
+    activeIcon: 'checkmark-done-circle',
+  },
+];
+
 export const OrderTrackScreen = () => {
   const {
     activeOrder,
@@ -18,6 +80,15 @@ export const OrderTrackScreen = () => {
     setOrderStatusDirect,
     navigateTo,
   } = useApp();
+
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Handler aman untuk menyelesaikan pesanan dan memicu Push Notification
   const handleCompleteOrder = async () => {
@@ -30,7 +101,9 @@ export const OrderTrackScreen = () => {
     } catch (_err) {
       // Handled gracefully
     } finally {
-      navigateTo('order_finished');
+      if (isMountedRef.current) {
+        navigateTo('order_finished');
+      }
     }
   };
 
@@ -43,71 +116,7 @@ export const OrderTrackScreen = () => {
   }
 
   const isDelivery = activeOrder.method === 'Diantar';
-
-  // Timeline definitions based on method
-  const deliverySteps = [
-    {
-      key: 'Menunggu',
-      title: 'Menunggu',
-      desc: 'Pesanan telah diterima kedai & menunggu antrean dapur',
-      icon: 'time-outline',
-      activeIcon: 'time',
-    },
-    {
-      key: 'Diproses',
-      title: 'Diproses',
-      desc: 'Makanan/minuman sedang disiapkan oleh barista & dapur',
-      icon: 'flame-outline',
-      activeIcon: 'flame',
-    },
-    {
-      key: 'Sedang Diantar',
-      title: 'Sedang Diantar',
-      desc: 'Kurir kampus sedang menuju ke lokasi ruangan Anda',
-      icon: 'bicycle-outline',
-      activeIcon: 'bicycle',
-    },
-    {
-      key: 'Selesai',
-      title: 'Selesai',
-      desc: 'Pesanan telah diterima dengan baik oleh pemesan',
-      icon: 'checkmark-done-circle-outline',
-      activeIcon: 'checkmark-done-circle',
-    },
-  ];
-
-  const pickupSteps = [
-    {
-      key: 'Menunggu',
-      title: 'Menunggu',
-      desc: 'Pesanan telah diterima kedai & menunggu antrean dapur',
-      icon: 'time-outline',
-      activeIcon: 'time',
-    },
-    {
-      key: 'Diproses',
-      title: 'Diproses',
-      desc: 'Makanan/minuman sedang disiapkan di dapur basement',
-      icon: 'flame-outline',
-      activeIcon: 'flame',
-    },
-    {
-      key: 'Siap Diambil',
-      title: 'Siap Diambil',
-      desc: 'Pesanan siap diambil di meja kasir Kedai Tong Djajakarta',
-      icon: 'storefront-outline',
-      activeIcon: 'storefront',
-    },
-    {
-      key: 'Selesai',
-      title: 'Selesai',
-      desc: 'Pesanan telah diambil oleh pemesan',
-      icon: 'checkmark-done-circle-outline',
-      activeIcon: 'checkmark-done-circle',
-    },
-  ];
-
-  const steps = isDelivery ? deliverySteps : pickupSteps;
+  const steps = isDelivery ? DELIVERY_STEPS : PICKUP_STEPS;
 
   const getStepIndex = (statusKey) => {
     return steps.findIndex((s) => s.key === statusKey);

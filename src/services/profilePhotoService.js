@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { getItem } from './secureStoreService';
-import { getBaseUrl, API_BASE_URL } from './menuService';
+import { getBaseUrl } from './menuService';
 
 /**
  * Profile Photo Service for Kedai Tong Djajakarta
@@ -13,9 +13,10 @@ import { getBaseUrl, API_BASE_URL } from './menuService';
 
 /**
  * Mengambil foto profil aktif pengguna dari MySQL (GET /profile/photo)
- * @returns {Promise<{ success: boolean, notFound?: boolean, unauthorized?: boolean, uri?: string, message?: string }>}
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<{ success: boolean, notFound?: boolean, unauthorized?: boolean, aborted?: boolean, uri?: string, message?: string }>}
  */
-export const fetchProfilePhoto = async () => {
+export const fetchProfilePhoto = async (options = {}) => {
   try {
     const token = await getItem('access_token');
     if (!token) {
@@ -27,6 +28,7 @@ export const fetchProfilePhoto = async () => {
       headers: {
         Authorization: `Bearer ${token}`,
       },
+      ...(options?.signal ? { signal: options.signal } : {}),
     });
 
     if (response.status === 200) {
@@ -36,8 +38,16 @@ export const fetchProfilePhoto = async () => {
       // Konversi binary blob ke Data URL (data:image/jpeg;base64,...)
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result);
-        reader.onerror = reject;
+        reader.onloadend = () => {
+          reader.onloadend = null;
+          reader.onerror = null;
+          resolve(reader.result);
+        };
+        reader.onerror = (err) => {
+          reader.onloadend = null;
+          reader.onerror = null;
+          reject(err);
+        };
         reader.readAsDataURL(blob);
       });
 
@@ -70,6 +80,13 @@ export const fetchProfilePhoto = async () => {
       message: 'Gagal mengambil foto profil dari server',
     };
   } catch (error) {
+    if (error?.name === 'AbortError') {
+      return {
+        success: false,
+        aborted: true,
+        message: 'Pengambilan foto profil dibatalkan.',
+      };
+    }
     return {
       success: false,
       isNetworkError: true,
@@ -178,7 +195,7 @@ export const uploadProfilePhoto = async (photoSource) => {
       message: data.message || data.error || 'Permintaan tidak dapat diproses. Silakan periksa kembali foto yang dipilih.',
       status: response.status,
     };
-  } catch (error) {
+  } catch (_error) {
     // Network Error saat upload / Backend API mati
     return {
       success: false,

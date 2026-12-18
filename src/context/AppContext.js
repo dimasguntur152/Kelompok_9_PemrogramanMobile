@@ -15,6 +15,7 @@ import {
   checkColdStartNotificationResponse,
   updateOrderStatusOnServer,
 } from '../services/notificationService';
+import { measureAsync } from '../utils/performanceMonitor';
 
 const AppContext = createContext();
 
@@ -45,7 +46,7 @@ export const AppProvider = ({ children }) => {
   // Menu State (dari REST API JSON Server)
   // PERTEMUAN 6: Task 1 (API Error), Task 2 (Loading & Retry), Task 3 (Offline)
   const [menuData, setMenuData] = useState([]);
-  const [menuLoading, setMenuLoading] = useState(false);
+  const [menuLoading, setMenuLoading] = useState(true);
   const [menuError, setMenuError] = useState(null);
   const [menuErrorDetails, setMenuErrorDetails] = useState(null);
 
@@ -61,6 +62,32 @@ export const AppProvider = ({ children }) => {
   const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [activeOrderId, setActiveOrderId] = useState('TDJ-001');
 
+  // Lifecycle & stability refs untuk mencegah memory leak dan stale-closure re-renders
+  const isMountedRef = useRef(true);
+  const authStateRef = useRef(authState);
+  const currentUserRef = useRef(currentUser);
+  const ordersRef = useRef(orders);
+  const menuRequestIdRef = useRef(0);
+  const profilePhotoAbortRef = useRef(null);
+  const profilePhotoRequestIdRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (profilePhotoAbortRef.current) {
+        profilePhotoAbortRef.current.abort();
+        profilePhotoAbortRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    authStateRef.current = authState;
+    currentUserRef.current = currentUser;
+    ordersRef.current = orders;
+  }, [authState, currentUser, orders]);
+
   useEffect(() => {
     if (!isProfileHydrated) return;
 
@@ -69,7 +96,7 @@ export const AppProvider = ({ children }) => {
     });
   }, [isProfileHydrated, userProfile]);
 
-  const syncUserProfile = (user) => {
+  const syncUserProfile = useCallback((user) => {
     if (!user) {
       setUserProfile({ name: '', email: '', photo: null });
       return;
@@ -83,33 +110,86 @@ export const AppProvider = ({ children }) => {
         photo: isSameUser ? previous.photo : null,
       };
     });
-  };
+  }, []);
 
-  const updateName = (name) => {
+  const updateName = useCallback((name) => {
     const normalizedName = name.trim();
     if (!normalizedName) return false;
 
-    setUserProfile((previous) => ({ ...previous, name: normalizedName }));
-    setCurrentUser((previous) => previous ? { ...previous, name: normalizedName } : previous);
+    setUserProfile((previous) =>
+      previous.name === normalizedName ? previous : { ...previous, name: normalizedName }
+    );
+    setCurrentUser((previous) =>
+      previous && previous.name !== normalizedName
+        ? { ...previous, name: normalizedName }
+        : previous
+    );
     return true;
-  };
+  }, []);
 
   // Memuat foto profil aktif dari endpoint MySQL (GET /profile/photo)
-  const loadProfilePhoto = async () => {
+  const loadProfilePhoto = useCallback(async () => {
+    if (profilePhotoAbortRef.current) {
+      profilePhotoAbortRef.current.abort();
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    profilePhotoAbortRef.current = controller;
+    const requestId = ++profilePhotoRequestIdRef.current;
+
     try {
-      const res = await fetchProfilePhoto();
+      const res = await fetchProfilePhoto(controller ? { signal: controller.signal } : {});
+      if (
+        !isMountedRef.current ||
+        requestId !== profilePhotoRequestIdRef.current ||
+        authStateRef.current === 'UNAUTHENTICATED' ||
+        res?.aborted
+      ) {
+        return;
+      }
+
       if (res && res.success && res.uri) {
-        setProfilePhoto(res.uri);
-        setUserProfile((previous) => ({ ...previous, photo: res.uri }));
+        setProfilePhoto((prev) => (prev === res.uri ? prev : res.uri));
+        setUserProfile((previous) =>
+          previous.photo === res.uri ? previous : { ...previous, photo: res.uri }
+        );
       } else {
-        setProfilePhoto(null);
-        setUserProfile((previous) => ({ ...previous, photo: null }));
+        setProfilePhoto((prev) => (prev === null ? prev : null));
+        setUserProfile((previous) =>
+          previous.photo === null ? previous : { ...previous, photo: null }
+        );
       }
     } catch {
-      setProfilePhoto(null);
-      setUserProfile((previous) => ({ ...previous, photo: null }));
+      if (!isMountedRef.current || requestId !== profilePhotoRequestIdRef.current) {
+        return;
+      }
+      setProfilePhoto((prev) => (prev === null ? prev : null));
+      setUserProfile((previous) =>
+        previous.photo === null ? previous : { ...previous, photo: null }
+      );
+    } finally {
+      if (profilePhotoAbortRef.current === controller) {
+        profilePhotoAbortRef.current = null;
+      }
     }
-  };
+  }, []);
+
+  // Task 01: Registrasi perangkat untuk Push Notification
+  const registerDevicePushToken = useCallback(async (userToRegister = null) => {
+    try {
+      const targetUser = userToRegister || currentUserRef.current;
+      const result = await registerForPushNotifications(targetUser);
+      if (!isMountedRef.current || authStateRef.current === 'UNAUTHENTICATED') {
+        return result;
+      }
+      if (result.success && result.pushToken) {
+        setPushToken(result.pushToken);
+        setIsPushRegistered(true);
+      }
+      return result;
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }, []);
 
   // Verify and restore session from Secure Storage on app start/reload
   useEffect(() => {
@@ -137,6 +217,7 @@ export const AppProvider = ({ children }) => {
         setIsProfileHydrated(true);
 
         if (session && session.user && session.token) {
+          authStateRef.current = 'AUTHENTICATED';
           setAuthState('AUTHENTICATED');
           setCurrentUser(session.user);
           syncUserProfile(session.user);
@@ -146,14 +227,16 @@ export const AppProvider = ({ children }) => {
           setActiveTab('beranda');
           setScreenStack(['beranda']);
         } else {
+          authStateRef.current = 'UNAUTHENTICATED';
           setAuthState('UNAUTHENTICATED');
           setCurrentUser(null);
           setCurrentScreen('login');
           setScreenStack(['login']);
         }
-      } catch (error) {
+      } catch (_error) {
         if (!isMounted) return;
         setIsProfileHydrated(true);
+        authStateRef.current = 'UNAUTHENTICATED';
         setAuthState('UNAUTHENTICATED');
         setCurrentUser(null);
         setCurrentScreen('login');
@@ -165,21 +248,17 @@ export const AppProvider = ({ children }) => {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadProfilePhoto, registerDevicePushToken, syncUserProfile]);
 
   // -----------------------------------------------------------------------
   // PERTEMUAN 6: TASK 1 (API ERROR), TASK 2 (LOADING/RETRY), TASK 3 (OFFLINE)
   // Alur: REQUEST -> LOADING -> SUCCESS / ERROR -> RETRY (Coba Lagi)
   // -----------------------------------------------------------------------
-  const loadMenus = async (options = {}) => {
-    // 1. Sebelum request: siapkan state dengan benar (reset error, nyalakan loading)
-    setMenuLoading(true);
-    setMenuError(null);
-    setMenuErrorDetails(null);
-
+  const fetchMenuData = useCallback(async (requestId, options = {}) => {
     try {
       // 2. Kirim request API ke /menus
-      const result = await fetchMenus(options);
+      const result = await measureAsync('API:fetchMenus', () => fetchMenus(options));
+      if (!isMountedRef.current || requestId !== menuRequestIdRef.current) return;
 
       // 3. Jika HTTP 2xx: parsing JSON, mapping berhasil, simpan & tampilkan data menu
       if (result.data !== null && !result.error) {
@@ -197,7 +276,8 @@ export const AppProvider = ({ children }) => {
           isOffline: result.isOffline || false,
         });
       }
-    } catch (err) {
+    } catch (_err) {
+      if (!isMountedRef.current || requestId !== menuRequestIdRef.current) return;
       // Tangani exception tak terduga agar aplikasi tidak crash
       setMenuData([]);
       setMenuError('Terjadi kesalahan saat memuat menu. Silakan coba lagi.');
@@ -208,13 +288,24 @@ export const AppProvider = ({ children }) => {
       });
     } finally {
       // 5. Matikan loading indicator setelah proses selesai
-      setMenuLoading(false);
+      if (isMountedRef.current && requestId === menuRequestIdRef.current) {
+        setMenuLoading(false);
+      }
     }
-  };
+  }, []);
+
+  const loadMenus = useCallback(async (options = {}) => {
+    const requestId = ++menuRequestIdRef.current;
+    setMenuLoading(true);
+    setMenuError(null);
+    setMenuErrorDetails(null);
+    await fetchMenuData(requestId, options);
+  }, [fetchMenuData]);
 
   useEffect(() => {
-    loadMenus();
-  }, []);
+    const requestId = ++menuRequestIdRef.current;
+    fetchMenuData(requestId);
+  }, [fetchMenuData]);
 
   // Navigation helpers with Security Guards
   const navigateTo = useCallback((screen, params = {}) => {
@@ -225,15 +316,17 @@ export const AppProvider = ({ children }) => {
       setSelectedCategory(params.category);
     }
 
+    const currentAuth = authStateRef.current;
+
     // Security Guard: unauthenticated users cannot access main application screens
-    if (authState !== 'AUTHENTICATED' && !['login', 'register'].includes(screen)) {
+    if (currentAuth !== 'AUTHENTICATED' && !['login', 'register'].includes(screen)) {
       setCurrentScreen('login');
       setScreenStack(['login']);
       return;
     }
 
     // Security Guard: authenticated users should not return to auth screens
-    if (authState === 'AUTHENTICATED' && ['login', 'register'].includes(screen)) {
+    if (currentAuth === 'AUTHENTICATED' && ['login', 'register'].includes(screen)) {
       setCurrentScreen('beranda');
       setActiveTab('beranda');
       setScreenStack(['beranda']);
@@ -247,22 +340,7 @@ export const AppProvider = ({ children }) => {
       setScreenStack((prev) => [...prev, screen]);
     }
     setCurrentScreen(screen);
-  }, [authState]);
-
-  // Task 01: Registrasi perangkat untuk Push Notification
-  const registerDevicePushToken = useCallback(async (userToRegister = null) => {
-    try {
-      const targetUser = userToRegister || currentUser;
-      const result = await registerForPushNotifications(targetUser);
-      if (result.success && result.pushToken) {
-        setPushToken(result.pushToken);
-        setIsPushRegistered(true);
-      }
-      return result;
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
-  }, [currentUser]);
+  }, []);
 
   // Task 03: Penanganan Respons dan Deep Linking Payload
   const handleNotificationNavigation = useCallback((payload = {}) => {
@@ -314,9 +392,12 @@ export const AppProvider = ({ children }) => {
   }, [navigateTo]);
 
   // Listener Notifikasi (Foreground, Background, dan Tap Response)
+  // Didaftarkan sekali saat mount agar subscription native tidak berulang saat authState berubah
   useEffect(() => {
+    let isActive = true;
     const cleanup = setupNotificationListeners(
       (notification) => {
+        if (!isActive) return;
         setLatestInAppNotification({
           title: notification?.request?.content?.title,
           body: notification?.request?.content?.body,
@@ -325,6 +406,7 @@ export const AppProvider = ({ children }) => {
         });
       },
       (response) => {
+        if (!isActive) return;
         const data = response?.notification?.request?.content?.data || {};
         handleNotificationNavigation(data);
       }
@@ -332,6 +414,7 @@ export const AppProvider = ({ children }) => {
 
     // Periksa Cold-Start (aplikasi dibuka dari penekanan notifikasi saat sebelumnya ditutup)
     checkColdStartNotificationResponse().then((lastResponse) => {
+      if (!isActive) return;
       if (lastResponse && lastResponse.notification) {
         const notifId = lastResponse.notification.request.identifier;
         if (lastHandledNotifIdRef.current !== notifId) {
@@ -343,13 +426,14 @@ export const AppProvider = ({ children }) => {
     });
 
     return () => {
+      isActive = false;
       if (cleanup) cleanup();
     };
   }, [handleNotificationNavigation]);
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     // If not authenticated, navigation history is strictly confined to login/register
-    if (authState !== 'AUTHENTICATED') {
+    if (authStateRef.current !== 'AUTHENTICATED') {
       setCurrentScreen('login');
       setScreenStack(['login']);
       return;
@@ -378,11 +462,11 @@ export const AppProvider = ({ children }) => {
       setActiveTab('beranda');
       setScreenStack(['beranda']);
     }
-  };
+  }, [screenStack]);
 
   // Switch tab directly (only accessible when authenticated)
-  const switchTab = (tabName) => {
-    if (authState !== 'AUTHENTICATED') {
+  const switchTab = useCallback((tabName) => {
+    if (authStateRef.current !== 'AUTHENTICATED') {
       setCurrentScreen('login');
       setScreenStack(['login']);
       return;
@@ -390,12 +474,16 @@ export const AppProvider = ({ children }) => {
     setActiveTab(tabName);
     setCurrentScreen(tabName);
     setScreenStack([tabName]);
-  };
+  }, []);
 
   // Authentication Actions
-  const login = async (identifier, password) => {
+  const login = useCallback(async (identifier, password) => {
     const result = await authenticateUser(identifier, password);
+    if (!isMountedRef.current) {
+      return result;
+    }
     if (result.success) {
+      authStateRef.current = 'AUTHENTICATED';
       setAuthState('AUTHENTICATED');
       setCurrentUser(result.session.user);
       syncUserProfile(result.session.user);
@@ -408,17 +496,30 @@ export const AppProvider = ({ children }) => {
       return { success: true };
     }
     return { success: false, error: result.error };
-  };
+  }, [loadProfilePhoto, registerDevicePushToken, syncUserProfile]);
 
-  const register = async (userData) => {
+  const register = useCallback(async (userData) => {
     return await registerUser(userData);
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
+    if (profilePhotoAbortRef.current) {
+      profilePhotoAbortRef.current.abort();
+      profilePhotoAbortRef.current = null;
+    }
+    profilePhotoRequestIdRef.current += 1;
+
     await clearActiveSession();
+    if (!isMountedRef.current) return true;
+
+    authStateRef.current = 'UNAUTHENTICATED';
     setAuthState('UNAUTHENTICATED');
     setCurrentUser(null);
     setProfilePhoto(null);
+    // Kosongkan foto base64 dari memori & AsyncStorage saat logout sambil menjaga nama/email terakhir
+    setUserProfile((previous) =>
+      previous.photo === null ? previous : { ...previous, photo: null }
+    );
     setPushToken(null);
     setIsPushRegistered(false);
     setSessionClearedMessage(
@@ -428,32 +529,42 @@ export const AppProvider = ({ children }) => {
     setScreenStack(['login']);
     setActiveTab('beranda');
     return true;
-  };
+  }, []);
 
-  const dismissSessionClearedMessage = () => {
+  const dismissSessionClearedMessage = useCallback(() => {
     setSessionClearedMessage(null);
-  };
+  }, []);
 
-  const dismissInAppNotification = () => {
+  const dismissInAppNotification = useCallback(() => {
     setLatestInAppNotification(null);
-  };
+  }, []);
+
+  // Indeks Map menu berdasarkan ID untuk lookup O(1) saat operasi cart & perhitungan item
+  const menuByIdMap = useMemo(() => {
+    const map = new Map();
+    for (let i = 0; i < menuData.length; i++) {
+      map.set(menuData[i].id, menuData[i]);
+    }
+    return map;
+  }, [menuData]);
 
   // Cart Operations
-  const addToCart = (productId) => {
-    // Cari item di menuData (dari API). Fallback ke available=true jika item tidak ditemukan
-    const item = menuData.find((m) => m.id === productId);
+  const addToCart = useCallback((productId) => {
+    // Cari item di menuData (dari API) dengan lookup O(1). Fallback ke available=true jika item tidak ditemukan
+    const item = menuByIdMap.get(productId);
     if (item && !item.available) return;
 
     setCart((prev) => ({
       ...prev,
       [productId]: (prev[productId] || 0) + 1,
     }));
-  };
+  }, [menuByIdMap]);
 
-  const removeFromCart = (productId) => {
+  const removeFromCart = useCallback((productId) => {
     setCart((prev) => {
       const currentQty = prev[productId] || 0;
-      if (currentQty <= 1) {
+      if (currentQty <= 0) return prev;
+      if (currentQty === 1) {
         const next = { ...prev };
         delete next[productId];
         return next;
@@ -463,16 +574,16 @@ export const AppProvider = ({ children }) => {
         [productId]: currentQty - 1,
       };
     });
-  };
+  }, []);
 
-  const clearCart = () => {
-    setCart({});
-  };
+  const clearCart = useCallback(() => {
+    setCart((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+  }, []);
 
-  // Computed Cart Items — gunakan menuData dari API
+  // Computed Cart Items — gunakan menuByIdMap untuk menghindari O(N*M) lookup
   const cartItems = useMemo(() => {
     return Object.keys(cart).map((id) => {
-      const product = menuData.find((p) => p.id === id);
+      const product = menuByIdMap.get(id);
       const qty = cart[id];
       return {
         ...product,
@@ -480,7 +591,7 @@ export const AppProvider = ({ children }) => {
         subtotal: (product?.price || 0) * qty,
       };
     });
-  }, [cart, menuData]);
+  }, [cart, menuByIdMap]);
 
   const cartTotalCount = useMemo(() => {
     return Object.values(cart).reduce((sum, qty) => sum + qty, 0);
@@ -507,14 +618,15 @@ export const AppProvider = ({ children }) => {
   }, [orders, activeOrderId]);
 
   // Create New Order after payment confirmation
-  const createOrder = () => {
-    const newOrderNum = orders.length + 1;
+  const createOrder = useCallback(() => {
+    const newOrderNum = ordersRef.current.length + 1;
     const formattedId = `TDJ-00${newOrderNum}`;
+    const user = currentUserRef.current;
     const newOrder = {
       id: formattedId,
       orderNumber: `#${formattedId}`,
-      userId: currentUser?.id || null,
-      userEmail: currentUser?.email || null,
+      userId: user?.id || null,
+      userEmail: user?.email || null,
       date: 'Baru saja',
       status: 'Menunggu',
       method: deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai',
@@ -541,7 +653,16 @@ export const AppProvider = ({ children }) => {
     setActiveOrderId(formattedId);
     clearCart();
     return newOrder;
-  };
+  }, [
+    deliveryMethod,
+    deliveryLocation,
+    deliveryNotes,
+    currentDeliveryFee,
+    cartItems,
+    cartSubtotal,
+    cartGrandTotal,
+    clearCart,
+  ]);
 
   // Status simulation:
   // For Delivery: Menunggu -> Diproses -> Sedang Diantar -> Selesai
@@ -561,7 +682,7 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const advanceOrderStatus = (orderId) => {
+  const advanceOrderStatus = useCallback((orderId) => {
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id === orderId) {
@@ -572,7 +693,7 @@ export const AppProvider = ({ children }) => {
             updateOrderStatusOnServer(orderId, 'Selesai', {
               ...ord,
               status: 'Selesai',
-              userId: ord.userId || currentUser?.id || null,
+              userId: ord.userId || currentUserRef.current?.id || null,
             }).catch(() => {});
           }
 
@@ -584,38 +705,35 @@ export const AppProvider = ({ children }) => {
         return ord;
       })
     );
-  };
+  }, []);
 
-  const setOrderStatusDirect = async (orderId, newStatus) => {
-    let updatedOrder = null;
+  const setOrderStatusDirect = useCallback(async (orderId, newStatus) => {
+    if (!orderId) return;
+    const existingOrder = ordersRef.current.find((o) => o.id === orderId) || null;
+    const updatedOrder = existingOrder ? { ...existingOrder, status: newStatus } : null;
+
     setOrders((prev) =>
-      prev.map((ord) => {
-        if (ord.id === orderId) {
-          updatedOrder = { ...ord, status: newStatus };
-          return updatedOrder;
-        }
-        return ord;
-      })
+      prev.map((ord) => (ord.id === orderId ? { ...ord, status: newStatus } : ord))
     );
 
     // Pemicu otomatis push notification: HANYA saat status berubah menjadi 'Selesai'
     if (newStatus === 'Selesai') {
       try {
-        const orderToSync = updatedOrder || orders.find((o) => o.id === orderId) || activeOrder;
+        const orderToSync = updatedOrder || ordersRef.current[0];
         await updateOrderStatusOnServer(orderId, 'Selesai', {
           ...orderToSync,
           status: 'Selesai',
-          userId: orderToSync?.userId || currentUser?.id || null,
+          userId: orderToSync?.userId || currentUserRef.current?.id || null,
         });
       } catch (_err) {
         // Handled gracefully
       }
     }
-  };
+  }, []);
 
   // Chat message sending
-  const sendChatMessage = (orderId, messageText) => {
-    if (!messageText.trim()) return;
+  const sendChatMessage = useCallback((orderId, messageText) => {
+    if (!messageText || !messageText.trim()) return;
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
       now.getMinutes()
@@ -639,71 +757,119 @@ export const AppProvider = ({ children }) => {
         return ord;
       })
     );
-  };
+  }, []);
 
-  return (
-    <AppContext.Provider
-      value={{
-        currentScreen,
-        activeTab,
-        navigateTo,
-        goBack,
-        switchTab,
-        // Menu state dari REST API
-        menuData,
-        menuLoading,
-        menuError,
-        menuErrorDetails,
-        loadMenus,
-        cart,
-        cartItems,
-        cartTotalCount,
-        cartSubtotal,
-        currentDeliveryFee,
-        cartGrandTotal,
-        addToCart,
-        removeFromCart,
-        clearCart,
-        deliveryMethod,
-        setDeliveryMethod,
-        deliveryLocation,
-        setDeliveryLocation,
-        deliveryNotes,
-        setDeliveryNotes,
-        orders,
-        activeOrderId,
-        setActiveOrderId,
-        activeOrder,
-        createOrder,
-        advanceOrderStatus,
-        setOrderStatusDirect,
-        selectedCategory,
-        setSelectedCategory,
-        // Auth & Security state & methods
-        authState,
-        currentUser,
-        userProfile,
-        updateName,
-        profilePhoto,
-        setProfilePhoto,
-        loadProfilePhoto,
-        sessionClearedMessage,
-        dismissSessionClearedMessage,
-        login,
-        register,
-        logout,
-        // Push Notification state & methods (Week 11)
-        pushToken,
-        isPushRegistered,
-        latestInAppNotification,
-        dismissInAppNotification,
-        registerDevicePushToken,
-        handleNotificationNavigation,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const contextValue = useMemo(
+    () => ({
+      currentScreen,
+      activeTab,
+      navigateTo,
+      goBack,
+      switchTab,
+      // Menu state dari REST API
+      menuData,
+      menuLoading,
+      menuError,
+      menuErrorDetails,
+      loadMenus,
+      cart,
+      cartItems,
+      cartTotalCount,
+      cartSubtotal,
+      currentDeliveryFee,
+      cartGrandTotal,
+      addToCart,
+      removeFromCart,
+      clearCart,
+      deliveryMethod,
+      setDeliveryMethod,
+      deliveryLocation,
+      setDeliveryLocation,
+      deliveryNotes,
+      setDeliveryNotes,
+      orders,
+      activeOrderId,
+      setActiveOrderId,
+      activeOrder,
+      createOrder,
+      advanceOrderStatus,
+      setOrderStatusDirect,
+      sendChatMessage,
+      selectedCategory,
+      setSelectedCategory,
+      // Auth & Security state & methods
+      authState,
+      currentUser,
+      userProfile,
+      updateName,
+      profilePhoto,
+      setProfilePhoto,
+      loadProfilePhoto,
+      sessionClearedMessage,
+      dismissSessionClearedMessage,
+      login,
+      register,
+      logout,
+      // Push Notification state & methods (Week 11)
+      pushToken,
+      isPushRegistered,
+      latestInAppNotification,
+      dismissInAppNotification,
+      registerDevicePushToken,
+      handleNotificationNavigation,
+    }),
+    [
+      currentScreen,
+      activeTab,
+      navigateTo,
+      goBack,
+      switchTab,
+      menuData,
+      menuLoading,
+      menuError,
+      menuErrorDetails,
+      loadMenus,
+      cart,
+      cartItems,
+      cartTotalCount,
+      cartSubtotal,
+      currentDeliveryFee,
+      cartGrandTotal,
+      addToCart,
+      removeFromCart,
+      clearCart,
+      deliveryMethod,
+      deliveryLocation,
+      deliveryNotes,
+      orders,
+      activeOrderId,
+      activeOrder,
+      createOrder,
+      advanceOrderStatus,
+      setOrderStatusDirect,
+      sendChatMessage,
+      selectedCategory,
+      authState,
+      currentUser,
+      userProfile,
+      updateName,
+      profilePhoto,
+      loadProfilePhoto,
+      sessionClearedMessage,
+      dismissSessionClearedMessage,
+      login,
+      register,
+      logout,
+      pushToken,
+      isPushRegistered,
+      latestInAppNotification,
+      dismissInAppNotification,
+      registerDevicePushToken,
+      handleNotificationNavigation,
+    ]
   );
+
+  return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 };
 
 export const useApp = () => {

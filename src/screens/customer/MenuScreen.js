@@ -6,7 +6,7 @@
 // di-fetch dan di-mapping di AppContext/menuService.
 // ============================================================
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import {
   ScrollView,
   FlatList,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -24,6 +25,13 @@ import { formatRupiah } from '../../data/mockData';
 import { ProductListItem } from '../../components/ProductListItem';
 
 const MENU_CATEGORIES = ['Semua', 'Kopi', 'Non-Kopi', 'Makanan', 'Lain-lain'];
+
+const menuNameCollator =
+  typeof Intl !== 'undefined' && typeof Intl.Collator === 'function'
+    ? new Intl.Collator('id', { sensitivity: 'base', numeric: true })
+    : null;
+
+const keyExtractor = (item) => String(item.id);
 
 export const MenuScreen = () => {
   const {
@@ -45,29 +53,63 @@ export const MenuScreen = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Filter & Urutkan A-Z: category, search query, dan nama alfabetis
+  // Urutkan alfabetis A-Z sekali saja saat menuData berubah agar filter/pencarian tidak mengulang sort O(N log N)
+  const sortedMenuData = useMemo(() => {
+    return menuData.slice().sort((a, b) => {
+      const nameA = (a.name || '').trim();
+      const nameB = (b.name || '').trim();
+      return menuNameCollator
+        ? menuNameCollator.compare(nameA, nameB)
+        : nameA.localeCompare(nameB, 'id', { sensitivity: 'base', numeric: true });
+    });
+  }, [menuData]);
+
+  // Filter berdasarkan kategori dan kata kunci pencarian (urutan alfabetis tetap terjaga)
   const filteredMenu = useMemo(() => {
-    const list = menuData.filter((item) => {
-      // Category match
+    const query = searchQuery.trim().toLowerCase();
+    if (selectedCategory === 'Semua' && query === '') {
+      return sortedMenuData;
+    }
+
+    return sortedMenuData.filter((item) => {
       const matchCategory =
         selectedCategory === 'Semua' || item.category === selectedCategory;
-
-      // Search match (nama menu Kedai dari API)
-      const query = searchQuery.trim().toLowerCase();
       const matchSearch =
         query === '' ||
         (item.name && item.name.toLowerCase().includes(query));
 
       return matchCategory && matchSearch;
     });
+  }, [searchQuery, selectedCategory, sortedMenuData]);
 
-    // Urutkan alfabetis A-Z secara case-insensitive
-    return list.slice().sort((a, b) => {
-      const nameA = (a.name || '').trim();
-      const nameB = (b.name || '').trim();
-      return nameA.localeCompare(nameB, 'id', { sensitivity: 'base', numeric: true });
-    });
-  }, [searchQuery, selectedCategory, menuData]);
+  const handleRefreshMenus = useCallback(() => {
+    loadMenus();
+  }, [loadMenus]);
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery('');
+  }, []);
+
+  const handleViewCart = useCallback(() => {
+    navigateTo('cart');
+  }, [navigateTo]);
+
+  const renderMenuItem = useCallback(
+    ({ item }) => (
+      <ProductListItem
+        item={item}
+        quantity={cart[item.id] || 0}
+        onAdd={addToCart}
+        onRemove={removeFromCart}
+      />
+    ),
+    [cart, addToCart, removeFromCart]
+  );
+
+  const listContentContainerStyle = useMemo(
+    () => [styles.listContent, cartTotalCount > 0 && styles.listContentWithCart],
+    [cartTotalCount]
+  );
 
   // -----------------------------------------------------------------------
   // STATE: Loading (TASK 2 — Feedback saat request API berlangsung)
@@ -142,7 +184,7 @@ export const MenuScreen = () => {
         <Text style={styles.errorMessage}>{menuError}</Text>
         <TouchableOpacity
           style={styles.retryButton}
-          onPress={() => loadMenus()}
+          onPress={handleRefreshMenus}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Coba lagi memuat menu"
@@ -191,7 +233,7 @@ export const MenuScreen = () => {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity
-              onPress={() => setSearchQuery('')}
+              onPress={handleClearSearch}
               style={styles.clearBtn}
               accessibilityLabel="Hapus kata kunci pencarian"
             >
@@ -245,21 +287,16 @@ export const MenuScreen = () => {
       {filteredMenu.length > 0 ? (
         <FlatList
           data={filteredMenu}
-          keyExtractor={(item) => String(item.id)}
-          renderItem={({ item }) => (
-            <ProductListItem
-              item={item}
-              quantity={cart[item.id] || 0}
-              onAdd={addToCart}
-              onRemove={removeFromCart}
-            />
-          )}
-          contentContainerStyle={[
-            styles.listContent,
-            cartTotalCount > 0 && { paddingBottom: 90 },
-          ]}
+          keyExtractor={keyExtractor}
+          renderItem={renderMenuItem}
+          extraData={cart}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          contentContainerStyle={listContentContainerStyle}
           refreshing={menuLoading}
-          onRefresh={() => loadMenus()}
+          onRefresh={handleRefreshMenus}
           showsVerticalScrollIndicator={false}
         />
       ) : (
@@ -286,7 +323,7 @@ export const MenuScreen = () => {
 
           <TouchableOpacity
             style={styles.viewCartButton}
-            onPress={() => navigateTo('cart')}
+            onPress={handleViewCart}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Lihat Keranjang"
@@ -447,6 +484,9 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 24,
+  },
+  listContentWithCart: {
+    paddingBottom: 90,
   },
   emptyContainer: {
     flex: 1,

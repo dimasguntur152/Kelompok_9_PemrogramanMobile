@@ -511,6 +511,52 @@
   ],
   "orders": [
     {
+      "id": "TDJ-002",
+      "orderNumber": "#TDJ-002",
+      "date": "Kemarin, 13:40 WIB",
+      "status": "Selesai",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "nonkopi-8",
+          "name": "Matcha",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        },
+        {
+          "id": "mkn-5",
+          "name": "Nasi Ayam Merah",
+          "price": 15000,
+          "quantity": 1,
+          "subtotal": 15000
+        }
+      ],
+      "subtotal": 28000,
+      "total": 28000,
+      "chatMessages": [
+        {
+          "id": "m1",
+          "sender": "seller",
+          "text": "Halo kak, pesanan Anda siap diambil di kedai ya.",
+          "time": "13:50"
+        },
+        {
+          "id": "m2",
+          "sender": "customer",
+          "text": "Siap kak, saya meluncur ke basement.",
+          "time": "13:52"
+        }
+      ],
+      "userId": 1796042639051,
+      "createdAt": "2026-12-15T05:36:09.088Z",
+      "completionNotified": true,
+      "updatedAt": "2026-12-15T05:36:09.719Z"
+    },
+    {
       "id": "TDJ-005",
       "orderNumber": "#TDJ-005",
       "userId": 1796042639051,
@@ -628,7 +674,7 @@
       ],
       "createdAt": "2026-11-30T14:25:28.434Z",
       "completionNotified": true,
-      "updatedAt": "2026-12-01T09:09:15.163Z"
+      "updatedAt": "2026-12-15T05:36:45.920Z"
     }
   ],
   "devices": [
@@ -642,19 +688,19 @@
       "userEmail": "sumoro@gmail.com",
       "status": "active",
       "createdAt": "2026-11-30T15:14:06.819Z",
-      "updatedAt": "2026-11-30T15:35:01.418Z"
+      "updatedAt": "2026-12-15T05:36:01.607Z"
     },
     {
       "id": 1796054901755,
-      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MX4ILNUB]",
+      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXQ0JAKB]",
       "deviceId": "web-device",
       "platform": "web",
       "deviceName": "Perangkat web",
-      "userId": 1796054886921,
-      "userEmail": "jeno@gmail.com",
+      "userId": 1796042639051,
+      "userEmail": "sumoro@gmail.com",
       "status": "active",
       "createdAt": "2026-11-30T16:08:21.754Z",
-      "updatedAt": "2026-12-01T09:48:55.677Z"
+      "updatedAt": "2026-12-16T10:54:07.960Z"
     },
     {
       "id": 1796055150680,
@@ -670,6 +716,39 @@
     }
   ],
   "notifications": [
+    {
+      "id": 1797312969604,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-002 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-002",
+        "orderNumber": "#TDJ-002"
+      },
+      "orderId": "TDJ-002",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a27833-7bee-755a-92fa-da58c64a50de"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a27833-7bee-755a-92fa-da58c64a50de"
+          }
+        ]
+      },
+      "createdAt": "2026-12-15T05:36:09.604Z"
+    },
     {
       "id": 1796053139738,
       "title": "Pesanan Selesai! 🎉",

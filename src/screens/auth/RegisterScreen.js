@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -32,6 +32,20 @@ export const RegisterScreen = () => {
   const [successMessage, setSuccessMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const isMountedRef = useRef(true);
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const handleRegister = async () => {
     setRegisterError('');
     setSuccessMessage('');
@@ -56,14 +70,21 @@ export const RegisterScreen = () => {
     // 3. Register via auth service
     setIsLoading(true);
     const result = await register({ name, email, password: hashedPassword });
+    if (!isMountedRef.current) return;
     setIsLoading(false);
 
     if (result.success) {
       setSuccessMessage(
         'Pendaftaran akun berhasil! Mengalihkan ke halaman masuk...'
       );
-      setTimeout(() => {
-        navigateTo('login');
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+      redirectTimerRef.current = setTimeout(() => {
+        redirectTimerRef.current = null;
+        if (isMountedRef.current) {
+          navigateTo('login');
+        }
       }, 1500);
     } else {
       setRegisterError(result.error || 'Pendaftaran belum berhasil. Silakan coba beberapa saat lagi.');

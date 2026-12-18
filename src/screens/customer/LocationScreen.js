@@ -35,7 +35,7 @@ export const LocationScreen = () => {
   // -------------------------------------------------------------
   // Task 01 States: GPS, Permission & Coordinates
   const [coords, setCoords] = useState(null); // { latitude, longitude, accuracy, timestamp }
-  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
+  const [isLoadingLocation, setIsLoadingLocation] = useState(true);
   const [permissionStatus, setPermissionStatus] = useState('undetermined'); // 'granted' | 'denied' | 'undetermined'
   const [locationError, setLocationError] = useState(null);
   const [statusMessage, setStatusMessage] = useState(null);
@@ -58,6 +58,8 @@ export const LocationScreen = () => {
   const [isLiveTracking, setIsLiveTracking] = useState(false);
   const watcherRef = useRef(null);
   const previousGeofenceStatusRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const isStartingWatcherRef = useRef(false);
 
   // -------------------------------------------------------------
   // HELPER: EVALUASI & FEEDBACK GEOFENCING
@@ -93,13 +95,16 @@ export const LocationScreen = () => {
   // TASK 03 PART A: FUNGSI REVERSE GEOCODING
   // -------------------------------------------------------------
   const handleReverseGeocode = useCallback(async (latitude, longitude) => {
-    if (!latitude || !longitude) return;
+    if (latitude === undefined || latitude === null || longitude === undefined || longitude === null) {
+      return;
+    }
 
     setIsLoadingAddress(true);
     setAddressError(null);
 
     try {
       const geoResult = await reverseGeocodeCoordinates(latitude, longitude);
+      if (!isMountedRef.current) return;
       if (geoResult.success && geoResult.address) {
         setAddress(geoResult.address);
       } else {
@@ -107,22 +112,22 @@ export const LocationScreen = () => {
         setAddress(null);
       }
     } catch (_err) {
+      if (!isMountedRef.current) return;
       setAddressError('Koneksi reverse geocoding terganggu.');
     } finally {
-      setIsLoadingAddress(false);
+      if (isMountedRef.current) {
+        setIsLoadingAddress(false);
+      }
     }
   }, []);
 
   // -------------------------------------------------------------
   // TASK 01: FUNGSI AMBIL LOKASI (GET CURRENT LOCATION)
   // -------------------------------------------------------------
-  const handleFetchLocation = useCallback(async () => {
-    setIsLoadingLocation(true);
-    setLocationError(null);
-    setStatusMessage(null);
-
+  const fetchLocation = useCallback(async () => {
     try {
       const result = await getCurrentLocation();
+      if (!isMountedRef.current) return;
 
       if (result.success && result.coords) {
         setCoords(result.coords);
@@ -144,16 +149,26 @@ export const LocationScreen = () => {
         }
       }
     } catch (_err) {
+      if (!isMountedRef.current) return;
       setLocationError('Terjadi kendala saat membaca sensor GPS perangkat.');
     } finally {
-      setIsLoadingLocation(false);
+      if (isMountedRef.current) {
+        setIsLoadingLocation(false);
+      }
     }
   }, [handleGeofenceUpdate, handleReverseGeocode]);
+
+  const handleFetchLocation = useCallback(() => {
+    setIsLoadingLocation(true);
+    setLocationError(null);
+    setStatusMessage(null);
+    return fetchLocation();
+  }, [fetchLocation]);
 
   // -------------------------------------------------------------
   // OPTIMISASI: TOGGLE LIVE TRACKING (WATCH POSITION)
   // -------------------------------------------------------------
-  const toggleLiveTracking = async () => {
+  const toggleLiveTracking = useCallback(async () => {
     if (isLiveTracking) {
       // Hentikan watcher
       if (watcherRef.current) {
@@ -165,20 +180,39 @@ export const LocationScreen = () => {
         type: 'info',
         text: 'Pemantauan lokasi otomatis dinonaktifkan.',
       });
-    } else {
+      return;
+    }
+
+    if (isStartingWatcherRef.current) return;
+    isStartingWatcherRef.current = true;
+
+    try {
       // Mulai watcher dengan parameter optimasi baterai (5 detik & min 10 meter)
       const watcher = await startLocationWatcher(
         (newCoords) => {
+          if (!isMountedRef.current) return;
           setCoords(newCoords);
           handleGeofenceUpdate(newCoords.latitude, newCoords.longitude);
         },
         (errorMsg) => {
+          if (!isMountedRef.current) return;
           setLocationError(errorMsg);
           setIsLiveTracking(false);
         }
       );
 
+      // Jika komponen sudah unmount sebelum Promise selesai, hentikan watcher segera agar tidak bocor
+      if (!isMountedRef.current) {
+        if (watcher && watcher.remove) {
+          watcher.remove();
+        }
+        return;
+      }
+
       if (watcher) {
+        if (watcherRef.current && watcherRef.current.remove) {
+          watcherRef.current.remove();
+        }
         watcherRef.current = watcher;
         setIsLiveTracking(true);
         setStatusMessage({
@@ -186,25 +220,40 @@ export const LocationScreen = () => {
           text: 'Pemantauan otomatis aktif (pembaruan pergerakan min. 10 meter).',
         });
       }
+    } finally {
+      isStartingWatcherRef.current = false;
     }
-  };
+  }, [isLiveTracking, handleGeofenceUpdate]);
+
+  const handleRecenterUser = useCallback(() => {
+    setStatusMessage({
+      type: 'info',
+      text: 'Peta dipusatkan kembali ke koordinat pengguna.',
+    });
+  }, []);
 
   // -------------------------------------------------------------
   // LIFECYCLE: LOAD LOKASI PERTAMA KALI & CLEANUP WATCHER
   // -------------------------------------------------------------
   useEffect(() => {
+    isMountedRef.current = true;
+    let isActive = true;
     // Ambil lokasi saat halaman pertama kali dibuka
-    handleFetchLocation();
+    Promise.resolve().then(() => {
+      if (isActive) fetchLocation();
+    });
 
     // SECTION E - LOCATION OPTIMIZATION:
     // Pastikan subscription dihentikan ketika halaman ditutup/dilepas
     return () => {
+      isActive = false;
+      isMountedRef.current = false;
       if (watcherRef.current) {
         watcherRef.current.remove();
         watcherRef.current = null;
       }
     };
-  }, [handleFetchLocation]);
+  }, [fetchLocation]);
 
   // -------------------------------------------------------------
   // SIMULASI GEOFENCING (UNTUK DEMO PENGUJIAN DOSEN)
@@ -472,12 +521,7 @@ export const LocationScreen = () => {
         <KedaiMapView
           userCoords={coords}
           isInsideGeofence={geofenceState.isInside}
-          onRecenterUser={() => {
-            setStatusMessage({
-              type: 'info',
-              text: 'Peta dipusatkan kembali ke koordinat pengguna.',
-            });
-          }}
+          onRecenterUser={handleRecenterUser}
           isLoading={isLoadingLocation}
         />
 

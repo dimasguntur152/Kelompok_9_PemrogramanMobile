@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { memo, useState, useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Image,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
@@ -25,22 +26,62 @@ const CATEGORY_PLACEHOLDER_ICONS = {
   'Lain-lain': 'ellipsis-horizontal',
 };
 
-export const ProductListItem = ({
+const ProductImageComponent = ({ image, category, name }) => {
+  const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+
+  const handleImageLoad = useCallback(() => setImageLoaded(true), []);
+  const handleImageError = useCallback(() => setImageError(true), []);
+  const placeholderBg = CATEGORY_PLACEHOLDER_COLORS[category] ?? '#292524';
+  const placeholderIcon = CATEGORY_PLACEHOLDER_ICONS[category] ?? 'fast-food';
+
+  if (!image || imageError) {
+    return (
+      <View style={[styles.imagePlaceholder, { backgroundColor: placeholderBg }]}>
+        <Ionicons
+          name={placeholderIcon}
+          size={20}
+          color="rgba(255,255,255,0.5)"
+        />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      {!imageLoaded && (
+        <View style={[styles.imagePlaceholder, { backgroundColor: placeholderBg }]}>
+          <Ionicons
+            name={placeholderIcon}
+            size={20}
+            color="rgba(255,255,255,0.4)"
+          />
+        </View>
+      )}
+      <Image
+        source={{ uri: image }}
+        style={[styles.itemImage, !imageLoaded && styles.imageHidden]}
+        resizeMode="cover"
+        {...(Platform.OS === 'android' ? { resizeMethod: 'resize' } : {})}
+        onLoad={handleImageLoad}
+        onError={handleImageError}
+        accessibilityLabel={`Gambar ${name}`}
+      />
+    </>
+  );
+};
+
+const ProductImage = memo(ProductImageComponent);
+
+const ProductListItemComponent = ({
   item,
   quantity = 0,
   onAdd,
   onRemove,
 }) => {
   const isAvailable = item.available !== false;
-  const [imageError, setImageError] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
-
-  const placeholderBg =
-    CATEGORY_PLACEHOLDER_COLORS[item.category] ?? '#292524';
-  const placeholderIcon =
-    CATEGORY_PLACEHOLDER_ICONS[item.category] ?? 'fast-food';
-
-  const hasValidImage = item.image && !imageError;
+  const handleAdd = useCallback(() => onAdd(item.id), [onAdd, item.id]);
+  const handleRemove = useCallback(() => onRemove(item.id), [onRemove, item.id]);
 
   return (
     <View
@@ -52,35 +93,12 @@ export const ProductListItem = ({
     >
       {/* 1. Foto Produk */}
       <View style={styles.imageWrapper}>
-        {hasValidImage ? (
-          <>
-            {!imageLoaded && (
-              <View style={[styles.imagePlaceholder, { backgroundColor: placeholderBg }]}>
-                <Ionicons
-                  name={placeholderIcon}
-                  size={20}
-                  color="rgba(255,255,255,0.4)"
-                />
-              </View>
-            )}
-            <Image
-              source={{ uri: item.image }}
-              style={[styles.itemImage, !imageLoaded && styles.imageHidden]}
-              resizeMode="cover"
-              onLoad={() => setImageLoaded(true)}
-              onError={() => setImageError(true)}
-              accessibilityLabel={`Gambar ${item.name}`}
-            />
-          </>
-        ) : (
-          <View style={[styles.imagePlaceholder, { backgroundColor: placeholderBg }]}>
-            <Ionicons
-              name={placeholderIcon}
-              size={20}
-              color="rgba(255,255,255,0.5)"
-            />
-          </View>
-        )}
+        <ProductImage
+          key={item.image || 'no-image'}
+          image={item.image}
+          category={item.category}
+          name={item.name}
+        />
 
         {/* Overlay "Habis" di atas gambar */}
         {!isAvailable && (
@@ -114,7 +132,7 @@ export const ProductListItem = ({
                 styles.qtyBtn,
                 quantity === 0 && styles.qtyBtnDisabled,
               ]}
-              onPress={() => onRemove(item.id)}
+              onPress={handleRemove}
               disabled={quantity === 0}
               activeOpacity={0.7}
               accessibilityRole="button"
@@ -140,7 +158,7 @@ export const ProductListItem = ({
 
             <TouchableOpacity
               style={[styles.qtyBtn, styles.qtyBtnPlus]}
-              onPress={() => onAdd(item.id)}
+              onPress={handleAdd}
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={`Tambah ${item.name}`}
@@ -157,6 +175,8 @@ export const ProductListItem = ({
     </View>
   );
 };
+
+export const ProductListItem = memo(ProductListItemComponent);
 
 const styles = StyleSheet.create({
   container: {
@@ -196,9 +216,10 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   imageHidden: {
-    width: 0,
-    height: 0,
     position: 'absolute',
+    top: 0,
+    left: 0,
+    opacity: 0,
   },
   imagePlaceholder: {
     width: 68,

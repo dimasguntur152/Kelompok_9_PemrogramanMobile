@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -33,6 +33,15 @@ export const LoginScreen = () => {
   const [authError, setAuthError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // Quick fill helper for demo presentation
 
   const handleLogin = async () => {
@@ -53,6 +62,7 @@ export const LoginScreen = () => {
     // 3. Authenticate
     setIsLoading(true);
     const result = await login(identifier, hashedPassword);
+    if (!isMountedRef.current) return;
     setIsLoading(false);
 
     if (!result.success) {

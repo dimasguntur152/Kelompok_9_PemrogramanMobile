@@ -52,7 +52,7 @@ export const setItem = async (key, value) => {
       memoryStorage.set(key, stringValue);
     }
     return true;
-  } catch (error) {
+  } catch (_error) {
     // Never print sensitive data in error logs
     console.error(`[SecureStorage] Error saving key "${key}"`);
     return false;
@@ -92,7 +92,7 @@ export const getItem = async (key) => {
     } catch {
       return rawValue;
     }
-  } catch (error) {
+  } catch (_error) {
     console.error(`[SecureStorage] Error reading key "${key}"`);
     return null;
   }
@@ -116,7 +116,7 @@ export const deleteItem = async (key) => {
     }
     memoryStorage.delete(key);
     return true;
-  } catch (error) {
+  } catch (_error) {
     console.error(`[SecureStorage] Error deleting key "${key}"`);
     return false;
   }

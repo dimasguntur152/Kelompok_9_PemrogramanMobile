@@ -1,36 +1,33 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useApp } from '../context/AppContext';
 import { colors } from '../theme/colors';
 
-export const BottomTab = () => {
-  const { activeTab, switchTab } = useApp();
+const TABS = [
+  {
+    id: 'beranda',
+    label: 'Beranda',
+    activeIcon: 'home',
+    inactiveIcon: 'home-outline',
+  },
+  {
+    id: 'aktivitas',
+    label: 'Aktivitas',
+    activeIcon: 'receipt',
+    inactiveIcon: 'receipt-outline',
+  },
+  {
+    id: 'profil',
+    label: 'Profil',
+    activeIcon: 'person',
+    inactiveIcon: 'person-outline',
+  },
+];
 
-  const tabs = [
-    {
-      id: 'beranda',
-      label: 'Beranda',
-      activeIcon: 'home',
-      inactiveIcon: 'home-outline',
-    },
-    {
-      id: 'aktivitas',
-      label: 'Aktivitas',
-      activeIcon: 'receipt',
-      inactiveIcon: 'receipt-outline',
-    },
-    {
-      id: 'profil',
-      label: 'Profil',
-      activeIcon: 'person',
-      inactiveIcon: 'person-outline',
-    },
-  ];
-
+const BottomTabComponent = ({ activeTab, switchTab }) => {
   return (
     <View style={styles.container}>
-      {tabs.map((tab) => {
+      {TABS.map((tab) => {
         const isActive = activeTab === tab.id;
         const iconName = isActive ? tab.activeIcon : tab.inactiveIcon;
         const iconColor = isActive ? colors.primary : colors.textMuted;
@@ -64,6 +61,8 @@ export const BottomTab = () => {
     </View>
   );
 };
+
+export const BottomTab = memo(BottomTabComponent);
 
 const styles = StyleSheet.create({
   container: {

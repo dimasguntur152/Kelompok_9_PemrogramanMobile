@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,15 +14,20 @@ import { updateOrderStatusOnServer } from '../../services/notificationService';
 
 export const OrderFinishedScreen = () => {
   const { activeOrder, navigateTo, setOrderStatusDirect } = useApp();
+  const syncedOrderIdRef = useRef(null);
 
-  // Memastikan status pesanan tersinkronisasi 'Selesai' dan notifikasi terkirim saat halaman dibuka
+  // Memastikan status pesanan tersinkronisasi 'Selesai' sekali per orderId agar tidak mengirim request berulang
   useEffect(() => {
-    if (activeOrder && activeOrder.id) {
-      if (setOrderStatusDirect && activeOrder.status !== 'Selesai') {
-        setOrderStatusDirect(activeOrder.id, 'Selesai');
-      } else {
-        updateOrderStatusOnServer(activeOrder.id, 'Selesai', activeOrder).catch(() => {});
-      }
+    if (!activeOrder || !activeOrder.id) return;
+    if (syncedOrderIdRef.current === activeOrder.id && activeOrder.status === 'Selesai') {
+      return;
+    }
+
+    syncedOrderIdRef.current = activeOrder.id;
+    if (setOrderStatusDirect && activeOrder.status !== 'Selesai') {
+      setOrderStatusDirect(activeOrder.id, 'Selesai');
+    } else {
+      updateOrderStatusOnServer(activeOrder.id, 'Selesai', activeOrder).catch(() => {});
     }
   }, [activeOrder, setOrderStatusDirect]);
 

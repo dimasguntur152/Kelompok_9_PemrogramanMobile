@@ -3,7 +3,7 @@
 // Task 02: Display Location on Map, Camera Position & Markers
 // ============================================================
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { memo, useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -32,7 +32,7 @@ if (Platform.OS !== 'web') {
   }
 }
 
-export const KedaiMapView = ({
+const KedaiMapViewComponent = ({
   userCoords,
   isInsideGeofence = false,
   onRecenterUser,
@@ -40,75 +40,61 @@ export const KedaiMapView = ({
 }) => {
   const mapRef = useRef(null);
 
-  // Region peta aktif
-  const [region, setRegion] = useState({
-    latitude: userCoords?.latitude || KEDAI_OUTLET_LOCATION.latitude,
-    longitude: userCoords?.longitude || KEDAI_OUTLET_LOCATION.longitude,
+  const hasValidCoords =
+    typeof userCoords?.latitude === 'number' && typeof userCoords?.longitude === 'number';
+
+  const [centerTarget, setCenterTarget] = useState(null);
+  const [regionDeltas, setRegionDeltas] = useState({
     latitudeDelta: KEDAI_OUTLET_LOCATION.defaultLatitudeDelta,
     longitudeDelta: KEDAI_OUTLET_LOCATION.defaultLongitudeDelta,
   });
 
-  // Saat koordinat pengguna berubah, arahkan posisi kamera ke lokasi pengguna
-  useEffect(() => {
-    if (userCoords?.latitude && userCoords?.longitude) {
-      const nextRegion = {
-        latitude: userCoords.latitude,
-        longitude: userCoords.longitude,
-        latitudeDelta: KEDAI_OUTLET_LOCATION.defaultLatitudeDelta,
-        longitudeDelta: KEDAI_OUTLET_LOCATION.defaultLongitudeDelta,
-      };
-      setRegion(nextRegion);
+  const region = useMemo(() => {
+    const useUserLocation = centerTarget === 'user' || (centerTarget === null && hasValidCoords);
+    return {
+      latitude: useUserLocation ? userCoords.latitude : KEDAI_OUTLET_LOCATION.latitude,
+      longitude: useUserLocation ? userCoords.longitude : KEDAI_OUTLET_LOCATION.longitude,
+      ...regionDeltas,
+    };
+  }, [centerTarget, hasValidCoords, regionDeltas, userCoords]);
 
-      if (mapRef.current?.animateToRegion) {
-        mapRef.current.animateToRegion(nextRegion, 800);
-      }
+  // Keep the native map camera in sync with the derived region without duplicating prop state.
+  useEffect(() => {
+    if (mapRef.current?.animateToRegion) {
+      mapRef.current.animateToRegion(region, 800);
     }
-  }, [userCoords?.latitude, userCoords?.longitude]);
+  }, [region]);
 
   // Arahkan kamera ke lokasi pengguna
-  const centerToUser = () => {
-    if (userCoords?.latitude && userCoords?.longitude) {
-      const target = {
-        latitude: userCoords.latitude,
-        longitude: userCoords.longitude,
+  const centerToUser = useCallback(() => {
+    if (typeof userCoords?.latitude === 'number' && typeof userCoords?.longitude === 'number') {
+      setCenterTarget('user');
+      setRegionDeltas({
         latitudeDelta: 0.003,
         longitudeDelta: 0.003,
-      };
-      setRegion(target);
-      if (mapRef.current?.animateToRegion) {
-        mapRef.current.animateToRegion(target, 600);
-      }
+      });
       if (onRecenterUser) onRecenterUser();
     }
-  };
+  }, [userCoords, onRecenterUser]);
 
   // Arahkan kamera ke outlet Kedai Tong Djajakarta
-  const centerToOutlet = () => {
-    const target = {
-      latitude: KEDAI_OUTLET_LOCATION.latitude,
-      longitude: KEDAI_OUTLET_LOCATION.longitude,
+  const centerToOutlet = useCallback(() => {
+    setCenterTarget('outlet');
+    setRegionDeltas({
       latitudeDelta: 0.003,
       longitudeDelta: 0.003,
-    };
-    setRegion(target);
-    if (mapRef.current?.animateToRegion) {
-      mapRef.current.animateToRegion(target, 600);
-    }
-  };
+    });
+  }, []);
 
   // Zoom controls
-  const handleZoom = (zoomIn = true) => {
+  const handleZoom = useCallback((zoomIn = true) => {
     const factor = zoomIn ? 0.5 : 2;
-    const nextRegion = {
-      ...region,
-      latitudeDelta: Math.max(0.001, region.latitudeDelta * factor),
-      longitudeDelta: Math.max(0.001, region.longitudeDelta * factor),
-    };
-    setRegion(nextRegion);
-    if (mapRef.current?.animateToRegion) {
-      mapRef.current.animateToRegion(nextRegion, 400);
-    }
-  };
+    setRegionDeltas((previousDeltas) => ({
+      ...previousDeltas,
+      latitudeDelta: Math.max(0.001, previousDeltas.latitudeDelta * factor),
+      longitudeDelta: Math.max(0.001, previousDeltas.longitudeDelta * factor),
+    }));
+  }, []);
 
   // ========================================================
   // RENDER WEB / FALLBACK INTERACTIVE MAP
@@ -345,6 +331,8 @@ export const KedaiMapView = ({
     </View>
   );
 };
+
+export const KedaiMapView = memo(KedaiMapViewComponent);
 
 const styles = StyleSheet.create({
   mapContainer: {

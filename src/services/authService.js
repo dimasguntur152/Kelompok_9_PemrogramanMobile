@@ -1,5 +1,5 @@
 import { setItem, getItem, deleteItem } from './secureStoreService';
-import { getBaseUrl, API_BASE_URL } from './menuService';
+import { getBaseUrl } from './menuService';
 
 /**
  * Authentication & Session Service for Kedai Tong Djajakarta
@@ -66,7 +66,7 @@ export const registerUser = async ({ name, email, password }) => {
       success: false,
       error: data.error || 'Pendaftaran akun belum berhasil. Silakan periksa kembali data Anda.',
     };
-  } catch (error) {
+  } catch (_error) {
     return {
       success: false,
       error: 'Layanan sedang tidak dapat diakses. Silakan coba kembali beberapa saat lagi.',
@@ -124,7 +124,7 @@ export const authenticateUser = async (identifier, password) => {
       success: false,
       error: data.error || 'Email atau kata sandi tidak sesuai.',
     };
-  } catch (error) {
+  } catch (_error) {
     return {
       success: false,
       error: 'Layanan sedang tidak dapat diakses. Silakan coba beberapa saat lagi.',
@@ -166,7 +166,7 @@ export const fetchUserProfile = async () => {
     }
 
     return { success: false, error: data.error || 'Gagal mengambil data profil.' };
-  } catch (error) {
+  } catch (_error) {
     return { success: false, error: 'Koneksi ke backend gagal.' };
   }
 };

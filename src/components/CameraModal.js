@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { memo, useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -33,7 +33,7 @@ import { colors } from '../theme/colors';
  * 7. Lifecycle bersih: Kamera di-unmount saat modal ditutup atau saat preview aktif
  */
 
-export const CameraModal = ({
+const CameraModalContent = ({
   visible,
   onClose,
   onPhotoCaptured,
@@ -48,54 +48,51 @@ export const CameraModal = ({
   const cameraRef = useRef(null);
   const [permission, requestPermission] = useCameraPermissions();
 
-  // Inisialisasi saat modal dibuka / ditutup
-  useEffect(() => {
-    if (visible) {
-      setMode('viewfinder');
-      setCapturedPhoto(null);
-      setCameraError(null);
-      setCameraReady(false);
+  const isMountedRef = useRef(true);
+  const permissionRequestAttemptedRef = useRef(false);
 
-      // Jika permission belum diberikan, minta permission ke user
-      if (!permission?.granted) {
-        requestPermission().catch(() => {});
-      }
-    } else {
-      setCameraReady(false);
-      setCapturedPhoto(null);
-      setCameraError(null);
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Component is mounted only while visible, so state starts clean on each opening.
+  useEffect(() => {
+    if (permissionRequestAttemptedRef.current) return;
+    permissionRequestAttemptedRef.current = true;
+    if (!permission?.granted) {
+      requestPermission().catch(() => {});
     }
-  }, [visible]);
-
-  // Reset cameraReady saat mengubah arah kamera (front ↔ back)
-  useEffect(() => {
-    setCameraReady(false);
-  }, [facing]);
+  }, [permission?.granted, requestPermission]);
 
   // Handler tombol Batal / Tutup
-  const handleCancel = () => {
+  const handleCancel = useCallback(() => {
     if (isUploading) return;
     setCapturedPhoto(null);
     setCameraError(null);
     setCameraReady(false);
     setMode('viewfinder');
     if (onClose) onClose();
-  };
+  }, [isUploading, onClose]);
 
   // Switch kamera depan ↔ belakang
-  const toggleFacing = () => {
+  const toggleFacing = useCallback(() => {
     if (isUploading) return;
+    setCameraReady(false);
     setFacing((prev) => (prev === 'back' ? 'front' : 'back'));
-  };
+  }, [isUploading]);
 
   // Handler shutter / ambil foto
-  const handleShutter = async () => {
+  const handleShutter = useCallback(async () => {
     if (!cameraRef.current || !cameraReady || isUploading) return;
 
     try {
       const photo = await cameraRef.current.takePictureAsync({
         quality: 0.85,
       });
+
+      if (!isMountedRef.current) return;
 
       if (photo?.uri) {
         setCapturedPhoto(photo.uri);
@@ -107,39 +104,44 @@ export const CameraModal = ({
           message: 'Foto tidak berhasil diambil. Silakan coba lagi.',
         });
       }
-    } catch (err) {
+    } catch (_err) {
+      if (!isMountedRef.current) return;
       setCameraError({
         title: 'Gagal Mengambil Foto',
         message: 'Foto tidak berhasil diambil. Silakan coba lagi.',
       });
     }
-  };
+  }, [cameraReady, isUploading]);
 
   // Handler Ambil Ulang foto
-  const handleRetake = () => {
+  const handleRetake = useCallback(() => {
     if (isUploading) return;
     setCapturedPhoto(null);
     setCameraError(null);
     setCameraReady(false);
     setMode('viewfinder');
-  };
+  }, [isUploading]);
 
   // Handler konfirmasi Gunakan Foto
-  const handleConfirmPhoto = () => {
+  const handleConfirmPhoto = useCallback(() => {
     if (!capturedPhoto || isUploading) return;
     if (onPhotoCaptured) {
       onPhotoCaptured(capturedPhoto);
     }
-  };
+  }, [capturedPhoto, isUploading, onPhotoCaptured]);
 
   // Handler coba lagi jika ada error
-  const handleRetryError = async () => {
+  const handleRetryError = useCallback(async () => {
     setCameraError(null);
     setCameraReady(false);
     if (!permission?.granted) {
-      await requestPermission();
+      try {
+        await requestPermission();
+      } catch (_err) {
+        // Handled by permission state
+      }
     }
-  };
+  }, [permission?.granted, requestPermission]);
 
   if (!visible) return null;
 
@@ -399,6 +401,13 @@ export const CameraModal = ({
     </Modal>
   );
 };
+
+const CameraModalComponent = ({ visible, ...props }) => {
+  if (!visible) return null;
+  return <CameraModalContent visible={visible} {...props} />;
+};
+
+export const CameraModal = memo(CameraModalComponent);
 
 const styles = StyleSheet.create({
   modalContainer: {
