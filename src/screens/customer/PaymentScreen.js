@@ -1,45 +1,83 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  Image,
-  Modal,
   ActivityIndicator,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
 import { formatRupiah } from '../../data/mockData';
+import { pickImageAssetFromGallery } from '../../utils/imagePicker';
+import { resubmitPaymentProof } from '../../services/orderService';
 
 export const PaymentScreen = () => {
   const {
+    currentScreen,
     cartItems,
     cartGrandTotal,
     deliveryMethod,
     currentDeliveryFee,
     cartSubtotal,
+    activeOrder,
     createOrder,
+    syncCustomerOrder,
     navigateTo,
   } = useApp();
-
-  // State for Payment Confirmation Modal
-  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const { width } = useWindowDimensions();
+  const isRetry = currentScreen === 'payment_retry';
+  const [proofAsset, setProofAsset] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const requestId = useRef(null);
 
-  const handleConfirmPayment = async () => {
+  const items = isRetry ? (activeOrder?.items || []) : cartItems;
+  const subtotal = isRetry ? Number(activeOrder?.subtotal || 0) : cartSubtotal;
+  const deliveryFee = isRetry ? Number(activeOrder?.deliveryFee || 0) : currentDeliveryFee;
+  const total = isRetry ? Number(activeOrder?.total || 0) : cartGrandTotal;
+  const maxContentWidth = Math.min(Math.max(width - 24, 280), 760);
+
+  const handleSelectProof = async () => {
+    const imageAsset = await pickImageAssetFromGallery({ allowsEditing: false });
+    if (imageAsset) {
+      setProofAsset(imageAsset);
+      setPaymentError('');
+    }
+  };
+
+  const handleSubmitProof = async () => {
     if (isSubmitting) return;
+    if (!proofAsset) {
+      setPaymentError('Pilih screenshot atau foto bukti pembayaran terlebih dahulu.');
+      return;
+    }
+    if (isRetry && !activeOrder?.id) {
+      setPaymentError('Pesanan untuk pembayaran ulang tidak ditemukan.');
+      return;
+    }
+    if (!isRetry && items.length === 0) {
+      setPaymentError('Keranjang kosong. Silakan pilih menu terlebih dahulu.');
+      return;
+    }
+
     setIsSubmitting(true);
     setPaymentError('');
     try {
-      const newOrder = await createOrder();
-      setShowConfirmModal(false);
-      navigateTo('order_success', { orderId: newOrder.id });
+      const order = isRetry
+        ? await resubmitPaymentProof(activeOrder.id, proofAsset)
+        : await createOrder(
+          proofAsset,
+          requestId.current || (requestId.current = `order-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`)
+        );
+      if (isRetry) syncCustomerOrder(order);
+      navigateTo('payment_waiting', { orderId: order.id });
     } catch (error) {
-      setPaymentError(error.message || 'Pesanan gagal disimpan. Silakan coba kembali.');
+      setPaymentError(error.message || 'Bukti pembayaran gagal dikirim. Silakan coba lagi.');
     } finally {
       setIsSubmitting(false);
     }
@@ -49,741 +87,198 @@ export const PaymentScreen = () => {
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollArea}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* Total Payment Highlight Banner */}
         <View style={styles.totalBanner}>
           <Text style={styles.totalBannerLabel}>Total Pembayaran</Text>
-          <Text style={styles.totalBannerAmount}>
-            {formatRupiah(cartGrandTotal)}
-          </Text>
-          <View style={styles.qrisOnlyBadge}>
-            <Text style={styles.qrisOnlyText}>Metode: QRIS</Text>
-          </View>
+          <Text style={styles.totalBannerAmount}>{formatRupiah(total)}</Text>
+          <Text style={styles.qrisOnlyText}>Pembayaran melalui QRIS</Text>
         </View>
 
-        {/* QRIS Code Box */}
         <View style={styles.qrisCard}>
-          <View style={styles.qrisHeader}>
-            <View style={styles.qrisBrandRow}>
-              <Text style={styles.qrisTitle}>QRIS</Text>
-              <Text style={styles.qrisNational}>STANDAR PEMBAYARAN NASIONAL</Text>
-            </View>
-            <Text style={styles.merchantName}>KEDAI TONG DJAJARTA</Text>
-            <Text style={styles.merchantLocation}>
-              GKB 2 Basement • Kampus 3 UMM
-            </Text>
-          </View>
-
-          {/* QR Code Container */}
-          <View style={styles.qrFrameWrapper}>
-            <View style={styles.qrGridBox}>
-              {/* Pattern simulation for sharp realistic QR Code */}
-              <View style={styles.qrCornerTL}>
-                <View style={styles.qrInnerBlock} />
-              </View>
-              <View style={styles.qrCornerTR}>
-                <View style={styles.qrInnerBlock} />
-              </View>
-              <View style={styles.qrCornerBL}>
-                <View style={styles.qrInnerBlock} />
-              </View>
-
-              {/* Decorative data pixels */}
-              <View style={styles.qrCenterLogoWrapper}>
-                <Image
-                  source={require('../../../assets/logo.png')}
-                  style={styles.qrCenterLogo}
-                  resizeMode="contain"
-                />
-              </View>
-
-              <View style={styles.qrBarcodeGrid}>
-                {/* Visual barcode matrix */}
-                <View style={styles.qrMatrixRow}>
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={styles.mDot} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={styles.mDot} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                </View>
-                <View style={styles.qrMatrixRow}>
-                  <View style={styles.mDot} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={styles.mDot} />
-                  <View style={styles.mDot} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={styles.mDot} />
-                </View>
-                <View style={styles.qrMatrixRow}>
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={styles.mDot} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={styles.mDot} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                  <View style={[styles.mDot, styles.mDotDark]} />
-                </View>
-              </View>
-            </View>
-          </View>
-
+          <Text style={styles.merchantName}>KEDAI TONG DJAJAKARTA</Text>
+          <Text style={styles.merchantLocation}>GKB 2 Basement • Kampus 3 UMM</Text>
+          <Image
+            source={require('../../../assets/qris-kedai.png')}
+            style={[styles.qrisImage, { width: Math.min(width - 88, 330), height: Math.min(width - 88, 330) }]}
+            resizeMode="contain"
+            accessibilityLabel="QRIS resmi Kedai Tong Djajakarta"
+          />
           <Text style={styles.qrFooterText}>
-            Dapat dipindai menggunakan BCA Mobile, Mandiri Livin, GoPay, OVO, Dana, ShopeePay, LinkAja & mobile banking lainnya.
+            Pastikan nama merchant dan nominal sesuai sebelum menyelesaikan pembayaran.
           </Text>
         </View>
 
-        {/* Ringkasan Pesanan */}
         <View style={styles.summaryCard}>
           <Text style={styles.summaryTitle}>Ringkasan Pesanan</Text>
-          {cartItems.map((item) => (
+          {items.map((item) => (
             <View key={item.id} style={styles.summaryItemRow}>
-              <Text style={styles.summaryItemName} numberOfLines={1}>
+              <Text style={styles.summaryItemName} numberOfLines={2}>
                 {item.name} × {item.quantity}
               </Text>
               <Text style={styles.summaryItemPrice}>
-                {formatRupiah(item.subtotal)}
+                {formatRupiah(item.subtotal ?? item.price * item.quantity)}
               </Text>
             </View>
           ))}
-
           <View style={styles.summaryDivider} />
-
           <View style={styles.summaryItemRow}>
             <Text style={styles.summarySubLabel}>Subtotal</Text>
-            <Text style={styles.summarySubVal}>
-              {formatRupiah(cartSubtotal)}
-            </Text>
+            <Text style={styles.summarySubVal}>{formatRupiah(subtotal)}</Text>
           </View>
-
           <View style={styles.summaryItemRow}>
-            <Text style={styles.summarySubLabel}>
-              Biaya Pengantaran ({deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai'})
-            </Text>
-            <Text style={styles.summarySubVal}>
-              {formatRupiah(currentDeliveryFee)}
-            </Text>
+            <Text style={styles.summarySubLabel}>Biaya pengantaran</Text>
+            <Text style={styles.summarySubVal}>{formatRupiah(deliveryFee)}</Text>
           </View>
-
           <View style={styles.summaryItemRow}>
             <Text style={styles.summaryTotalLabel}>Total</Text>
-            <Text style={styles.summaryTotalVal}>
-              {formatRupiah(cartGrandTotal)}
-            </Text>
+            <Text style={styles.summaryTotalVal}>{formatRupiah(total)}</Text>
           </View>
+          <Text style={styles.methodText}>
+            {isRetry
+              ? `Metode penerimaan: ${activeOrder?.method || '-'}`
+              : `Metode penerimaan: ${deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai'}`}
+          </Text>
         </View>
 
-        {/* Instruksi Pembayaran */}
         <View style={styles.instructionsCard}>
-          <Text style={styles.instructionsTitle}>Instruksi Pembayaran</Text>
-          <View style={styles.stepItem}>
-            <View style={styles.stepNumBox}>
-              <Text style={styles.stepNum}>1</Text>
-            </View>
-            <Text style={styles.stepText}>
-              Buka aplikasi e-wallet atau mobile banking di ponselmu.
-            </Text>
-          </View>
-
-          <View style={styles.stepItem}>
-            <View style={styles.stepNumBox}>
-              <Text style={styles.stepNum}>2</Text>
-            </View>
-            <Text style={styles.stepText}>
-              Pindai / scan kode QRIS di atas.
-            </Text>
-          </View>
-
-          <View style={styles.stepItem}>
-            <View style={styles.stepNumBox}>
-              <Text style={styles.stepNum}>3</Text>
-            </View>
-            <Text style={styles.stepText}>
-              Pastikan nama merchant &quot;KEDAI TONG DJAJAKARTA&quot; dan nominal sesuai ({formatRupiah(cartGrandTotal)}).
-            </Text>
-          </View>
-
-          <View style={styles.stepItem}>
-            <View style={styles.stepNumBox}>
-              <Text style={styles.stepNum}>4</Text>
-            </View>
-            <Text style={styles.stepText}>
-              Selesaikan transaksi dan tekan tombol &quot;Saya Sudah Membayar&quot;.
-            </Text>
-          </View>
+          <Text style={styles.instructionsTitle}>Cara Pembayaran</Text>
+          <Text style={styles.instructionText}>1. Pindai QRIS dengan aplikasi bank atau e-wallet.</Text>
+          <Text style={styles.instructionText}>2. Pastikan merchant Kedai Tong Djajakarta dan bayar tepat {formatRupiah(total)}.</Text>
+          <Text style={styles.instructionText}>3. Setelah berhasil, unggah bukti pembayaran di bawah.</Text>
         </View>
+
+        <View style={styles.uploadCard}>
+          <Text style={styles.summaryTitle}>Bukti Pembayaran</Text>
+          <Text style={styles.uploadHint}>
+            Unggah screenshot atau foto transaksi. Format JPG, PNG, atau WEBP, maksimal 5 MB.
+          </Text>
+          {proofAsset ? (
+            <Image source={{ uri: proofAsset.uri }} style={styles.proofPreview} resizeMode="contain" />
+          ) : null}
+          <TouchableOpacity
+            style={styles.selectProofButton}
+            onPress={handleSelectProof}
+            accessibilityRole="button"
+          >
+            <Ionicons name="image-outline" size={18} color={colors.primary} />
+            <Text style={styles.selectProofText}>{proofAsset ? 'Ganti Bukti Pembayaran' : 'Pilih Screenshot / Foto'}</Text>
+          </TouchableOpacity>
+        </View>
+        {paymentError ? <Text style={styles.errorText}>{paymentError}</Text> : null}
       </ScrollView>
 
-      {/* Button: Saya Sudah Membayar */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={styles.paidBtn}
-          onPress={() => setShowConfirmModal(true)}
-          activeOpacity={0.85}
+          style={[styles.paidBtn, isSubmitting && styles.disabledButton]}
+          onPress={handleSubmitProof}
+          disabled={isSubmitting}
           accessibilityRole="button"
-          accessibilityLabel="Saya Sudah Membayar"
         >
-          <Ionicons
-            name="checkmark-circle-outline"
-            size={20}
-            color={colors.surface}
-            style={{ marginRight: 8 }}
-          />
-          <Text style={styles.paidBtnText}>Saya Sudah Membayar</Text>
+          {isSubmitting ? (
+            <ActivityIndicator size="small" color={colors.surface} />
+          ) : (
+            <>
+              <Ionicons name="send-outline" size={18} color={colors.surface} />
+              <Text style={styles.paidBtnText}>Kirim Bukti Pembayaran</Text>
+            </>
+          )}
         </TouchableOpacity>
       </View>
-      {paymentError ? <Text style={styles.paymentError}>{paymentError}</Text> : null}
-
-      {/* 26. Modal Konfirmasi Pembayaran */}
-      <Modal
-        visible={showConfirmModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setShowConfirmModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <View style={styles.modalIconBox}>
-                <Ionicons name="qr-code" size={24} color={colors.primary} />
-              </View>
-              <Text style={styles.modalTitle}>Konfirmasi Pembayaran</Text>
-            </View>
-
-            <Text style={styles.modalBodyText}>
-              Pastikan kamu sudah menyelesaikan pembayaran melalui QRIS.
-            </Text>
-
-            {/* QRIS, Ringkasan Pesanan & Total */}
-            <View style={styles.modalDetailsBox}>
-              <View style={styles.modalQrisRow}>
-                <View style={styles.modalQrisBadge}>
-                  <Text style={styles.modalQrisBadgeText}>QRIS</Text>
-                </View>
-                <Text style={styles.modalRowVal}>KEDAI TONG DJAJAKARTA</Text>
-              </View>
-
-              <View style={styles.modalDivider} />
-
-              <Text style={styles.modalSummaryTitle}>Ringkasan Pesanan:</Text>
-              {cartItems.map((item) => (
-                <View key={item.id} style={styles.modalItemRow}>
-                  <Text style={styles.modalItemName} numberOfLines={1}>
-                    {item.name} × {item.quantity}
-                  </Text>
-                  <Text style={styles.modalItemPrice}>
-                    {formatRupiah(item.subtotal)}
-                  </Text>
-                </View>
-              ))}
-
-              <View style={styles.modalDivider} />
-
-              <View style={styles.modalRow}>
-                <Text style={styles.modalRowLabel}>Metode Penerimaan:</Text>
-                <Text style={styles.modalRowVal}>
-                  {deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai'}
-                </Text>
-              </View>
-
-              <View style={styles.modalRow}>
-                <Text style={styles.modalTotalLabel}>Total Pembayaran:</Text>
-                <Text style={styles.modalTotalVal}>
-                  {formatRupiah(cartGrandTotal)}
-                </Text>
-              </View>
-            </View>
-
-            {/* Modal Action Buttons */}
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setShowConfirmModal(false)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.modalCancelText}>Batal</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalConfirmBtn}
-                onPress={handleConfirmPayment}
-                disabled={isSubmitting}
-                activeOpacity={0.85}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator size="small" color={colors.textInverse} />
-                ) : (
-                  <Text style={styles.modalConfirmText}>Konfirmasi Pembayaran</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  paymentError: {
-    color: colors.primary,
-    backgroundColor: colors.surface,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  scrollArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 24,
-  },
+  container: { flex: 1, backgroundColor: colors.background },
+  scrollArea: { flex: 1 },
+  scrollContent: { width: '100%', alignSelf: 'center', padding: 14, paddingBottom: 24 },
   totalBanner: {
+    alignItems: 'center',
     backgroundColor: colors.primary,
     borderRadius: 14,
     padding: 18,
-    alignItems: 'center',
-    marginBottom: 16,
-    elevation: 2,
-    shadowColor: colors.primaryDark,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-  },
-  totalBannerLabel: {
-    fontSize: 13,
-    color: '#E5D6C5',
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  totalBannerAmount: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: colors.surface,
-    letterSpacing: -0.5,
-  },
-  qrisOnlyBadge: {
-    marginTop: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 20,
-  },
-  qrisOnlyText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.surface,
-  },
-  qrisCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: 20,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    alignItems: 'center',
-    marginBottom: 16,
-    elevation: 1,
-  },
-  qrisHeader: {
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  qrisBrandRow: {
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  qrisTitle: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#D92D20',
-    letterSpacing: 2,
-  },
-  qrisNational: {
-    fontSize: 8,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-  },
-  merchantName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginTop: 6,
-  },
-  merchantLocation: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 2,
-  },
-  qrFrameWrapper: {
-    padding: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#1C1917',
     marginBottom: 14,
   },
-  qrGridBox: {
-    width: 180,
-    height: 180,
-    position: 'relative',
-    justifyContent: 'center',
+  totalBannerLabel: { color: '#E5D6C5', fontSize: 13, fontWeight: '600' },
+  totalBannerAmount: { color: colors.surface, fontSize: 26, fontWeight: '800', marginTop: 4 },
+  qrisOnlyText: { color: colors.surface, fontSize: 12, marginTop: 7 },
+  qrisCard: {
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-  },
-  qrCornerTL: {
-    position: 'absolute',
-    top: 4,
-    left: 4,
-    width: 44,
-    height: 44,
-    borderWidth: 4,
-    borderColor: '#1C1917',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  qrCornerTR: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 44,
-    height: 44,
-    borderWidth: 4,
-    borderColor: '#1C1917',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  qrCornerBL: {
-    position: 'absolute',
-    bottom: 4,
-    left: 4,
-    width: 44,
-    height: 44,
-    borderWidth: 4,
-    borderColor: '#1C1917',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  qrInnerBlock: {
-    width: 22,
-    height: 22,
-    backgroundColor: '#1C1917',
-  },
-  qrCenterLogoWrapper: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     backgroundColor: colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.primary,
-    zIndex: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    padding: 16,
+    marginBottom: 14,
   },
-  qrCenterLogo: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
-  qrBarcodeGrid: {
-    position: 'absolute',
-    width: '100%',
-    height: '100%',
-    justifyContent: 'space-around',
-    padding: 24,
-    opacity: 0.35,
-  },
-  qrMatrixRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  mDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 2,
-    backgroundColor: 'transparent',
-  },
-  mDotDark: {
-    backgroundColor: '#1C1917',
-  },
-  qrFooterText: {
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.textMuted,
-    textAlign: 'center',
-    paddingHorizontal: 8,
-  },
+  merchantName: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  merchantLocation: { color: colors.textMuted, fontSize: 12, marginTop: 3, textAlign: 'center' },
+  qrisImage: { maxWidth: '100%', marginVertical: 12, borderRadius: 8 },
+  qrFooterText: { color: colors.textMuted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   summaryCard: {
     backgroundColor: colors.surface,
     borderRadius: 14,
-    padding: 16,
     borderWidth: 1,
     borderColor: colors.borderLight,
-    marginBottom: 16,
+    padding: 16,
+    marginBottom: 14,
   },
-  summaryTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginBottom: 12,
-  },
-  summaryItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  summaryItemName: {
-    fontSize: 13,
-    color: colors.textPrimary,
-    flex: 1,
-    paddingRight: 10,
-  },
-  summaryItemPrice: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: colors.borderLight,
-    marginVertical: 8,
-  },
-  summarySubLabel: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  summarySubVal: {
-    fontSize: 13,
-    color: colors.textSecondary,
-  },
-  summaryTotalLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  summaryTotalVal: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.primary,
-  },
+  summaryTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 11 },
+  summaryItemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginBottom: 8 },
+  summaryItemName: { flex: 1, color: colors.textPrimary, fontSize: 13 },
+  summaryItemPrice: { color: colors.textPrimary, fontSize: 13, fontWeight: '600' },
+  summaryDivider: { height: 1, backgroundColor: colors.borderLight, marginVertical: 7 },
+  summarySubLabel: { color: colors.textSecondary, fontSize: 13 },
+  summarySubVal: { color: colors.textSecondary, fontSize: 13 },
+  summaryTotalLabel: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  summaryTotalVal: { color: colors.primary, fontSize: 16, fontWeight: '800' },
+  methodText: { color: colors.textMuted, fontSize: 12, marginTop: 8 },
   instructionsCard: {
     backgroundColor: colors.surface,
     borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
     padding: 16,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    marginBottom: 16,
-  },
-  instructionsTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
     marginBottom: 14,
+    gap: 8,
   },
-  stepItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  stepNumBox: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-    marginTop: 1,
-  },
-  stepNum: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  stepText: {
-    flex: 1,
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.textSecondary,
-  },
-  bottomBar: {
+  instructionsTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 2 },
+  instructionText: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  uploadCard: {
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  paidBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    elevation: 2,
-  },
-  paidBtnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.surface,
-  },
-
-  // Modal Styles
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 360,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 20,
-    elevation: 5,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  modalIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: colors.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 10,
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  modalBodyText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.textSecondary,
-    marginBottom: 16,
-  },
-  modalDetailsBox: {
-    backgroundColor: colors.backgroundAlt,
-    borderRadius: 10,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.borderLight,
-    padding: 12,
-    marginBottom: 18,
+    padding: 16,
+    marginBottom: 12,
   },
-  modalQrisRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  modalQrisBadge: {
-    backgroundColor: '#D92D20',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    marginRight: 8,
-  },
-  modalQrisBadgeText: {
-    color: '#FFF',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  modalDivider: {
-    height: 1,
-    backgroundColor: colors.borderLight,
-    marginVertical: 8,
-  },
-  modalSummaryTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
-    marginBottom: 6,
-  },
-  modalItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  modalItemName: {
-    fontSize: 12,
-    color: colors.textPrimary,
-    flex: 1,
-    paddingRight: 6,
-  },
-  modalItemPrice: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  modalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  modalRowLabel: {
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  modalRowVal: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textPrimary,
-  },
-  modalTotalLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  modalTotalVal: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.primary,
-  },
-  modalBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  modalCancelBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
+  uploadHint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginBottom: 12 },
+  proofPreview: { width: '100%', height: 230, backgroundColor: colors.backgroundAlt, borderRadius: 8, marginBottom: 12 },
+  selectProofButton: {
+    minHeight: 44,
     borderWidth: 1,
-    borderColor: colors.border,
-  },
-  modalCancelText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  modalConfirmBtn: {
-    flex: 2,
-    backgroundColor: colors.primary,
-    paddingVertical: 12,
+    borderColor: colors.primaryBorder,
+    borderRadius: 9,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+  },
+  selectProofText: { color: colors.primary, fontSize: 13, fontWeight: '700' },
+  errorText: { color: '#B3323E', fontSize: 12, textAlign: 'center', marginBottom: 10 },
+  bottomBar: { backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, padding: 12 },
+  paidBtn: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
     borderRadius: 10,
   },
-  modalConfirmText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.surface,
-  },
+  paidBtnText: { color: colors.surface, fontSize: 14, fontWeight: '700' },
+  disabledButton: { opacity: 0.65 },
 });

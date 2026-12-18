@@ -25,6 +25,7 @@ import { MenuScreen } from './screens/customer/MenuScreen';
 import { CartScreen } from './screens/customer/CartScreen';
 import { CheckoutScreen } from './screens/customer/CheckoutScreen';
 import { PaymentScreen } from './screens/customer/PaymentScreen';
+import { PaymentWaitingScreen } from './screens/customer/PaymentWaitingScreen';
 import { OrderSuccessScreen } from './screens/customer/OrderSuccessScreen';
 import { OrderDetailScreen } from './screens/customer/OrderDetailScreen';
 import { OrderTrackScreen } from './screens/customer/OrderTrackScreen';
@@ -102,6 +103,24 @@ const getScreenConfig = (currentScreen, activeOrderNumber) => {
         showHeader: true,
         showBottomTab: false,
         Component: PaymentScreen,
+      };
+    case 'payment_retry':
+      return {
+        title: 'Kirim Ulang Bukti',
+        subtitle: 'Unggah bukti pembayaran yang sesuai',
+        showBack: true,
+        showHeader: true,
+        showBottomTab: false,
+        Component: PaymentScreen,
+      };
+    case 'payment_waiting':
+      return {
+        title: 'Menunggu Konfirmasi',
+        subtitle: activeOrderNumber || 'Verifikasi pembayaran oleh admin',
+        showBack: false,
+        showHeader: true,
+        showBottomTab: false,
+        Component: PaymentWaitingScreen,
       };
     case 'order_success':
       return {

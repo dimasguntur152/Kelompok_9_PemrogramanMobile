@@ -38,8 +38,8 @@ export const OrderSuccessScreen = () => {
 
         <Text style={styles.titleText}>Pesanan Berhasil Dibuat!</Text>
         <Text style={styles.thankYouText}>
-          Terima kasih! Pesananmu sudah berhasil dibuat dan sedang menunggu
-          diproses oleh Tong Djajakarta.
+          Pembayaran telah diverifikasi admin. Pesananmu sekarang menunggu
+          diproses oleh Kedai Tong Djajakarta.
         </Text>
 
         {/* Order Brief Info Card */}

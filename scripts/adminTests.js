@@ -7,6 +7,7 @@ const { server } = require('../server');
 
 const httpServer = http.createServer(server);
 const databasePath = path.join(__dirname, '..', 'db.json');
+const paymentProofsPath = path.join(__dirname, '..', 'private_uploads', 'payment-proofs');
 
 const hashPassword = (password) =>
   crypto.createHash('sha256').update(password).digest('hex');
@@ -17,8 +18,20 @@ const request = async (baseUrl, path, options = {}) => {
   return { response, data };
 };
 
+const createProofForm = (order) => {
+  const form = new FormData();
+  form.append('order', JSON.stringify(order));
+  form.append(
+    'proof',
+    new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')], { type: 'image/png' }),
+    'proof.png'
+  );
+  return form;
+};
+
 const runAdminTests = async () => {
   const originalDatabase = fs.readFileSync(databasePath, 'utf8');
+  const originalProofFiles = new Set(fs.readdirSync(paymentProofsPath));
   await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${httpServer.address().port}`;
 
@@ -88,7 +101,7 @@ const runAdminTests = async () => {
     }
     console.log('[PASS] Endpoint status pesanan mewajibkan token.');
 
-    const newOrder = await request(baseUrl, '/orders', {
+    const orderWithoutProof = await request(baseUrl, '/orders', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${customerLogin.data.access_token}`,
@@ -99,11 +112,76 @@ const runAdminTests = async () => {
         items: [{ id: '1', quantity: 2 }],
       }),
     });
+    if (orderWithoutProof.response.status !== 400) {
+      throw new Error('Backend menerima pesanan tanpa bukti pembayaran.');
+    }
+
+    const newOrder = await request(baseUrl, '/orders', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
+      body: createProofForm({
+        requestId: 'customer-order-request-001',
+        method: 'Ambil di Kedai',
+        items: [{ id: '1', quantity: 2 }],
+      }),
+    });
     if (newOrder.response.status !== 201 || newOrder.data.data.total !== 26000) {
       throw new Error('Order tidak tersimpan dengan total yang dihitung server.');
     }
     const orderId = newOrder.data.data.id;
-    console.log('[PASS] Order customer tersimpan dan total dihitung backend.');
+    if (
+      newOrder.data.data.status !== 'Menunggu Konfirmasi Admin' ||
+      newOrder.data.data.paymentStatus !== 'Menunggu konfirmasi' ||
+      newOrder.data.data.hasPaymentProof !== true
+    ) {
+      throw new Error('Pesanan baru tidak masuk antrean verifikasi dengan bukti pembayaran.');
+    }
+    console.log('[PASS] Order baru masuk antrean verifikasi dengan bukti pembayaran.');
+
+    const duplicateOrder = await request(baseUrl, '/orders', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
+      body: createProofForm({
+        requestId: 'customer-order-request-001',
+        method: 'Ambil di Kedai',
+        items: [{ id: '1', quantity: 2 }],
+      }),
+    });
+    if (duplicateOrder.response.status !== 200 || duplicateOrder.data.data.id !== newOrder.data.data.id) {
+      throw new Error('Pengiriman ulang request membuat pesanan duplikat.');
+    }
+    console.log('[PASS] Request pesanan yang diulang aman dari order duplikat.');
+
+    const unauthenticatedOrderDetail = await request(baseUrl, `/orders/${orderId}`);
+    const customerOrderDetail = await request(baseUrl, `/orders/${orderId}`, {
+      headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
+    });
+    if (
+      unauthenticatedOrderDetail.response.status !== 401 ||
+      customerOrderDetail.response.status !== 200 ||
+      customerOrderDetail.data.data.paymentProofFile !== undefined
+    ) {
+      throw new Error('Detail order atau metadata bukti dapat diakses tanpa perlindungan.');
+    }
+
+    const internalOrder = JSON.parse(fs.readFileSync(databasePath, 'utf8')).orders.find((order) => order.id === orderId);
+    const publicProofPath = await fetch(`${baseUrl}/uploads/payment-proofs/${internalOrder.paymentProofFile}`);
+    if (publicProofPath.status !== 404) {
+      throw new Error('File bukti pembayaran dapat diakses melalui folder publik.');
+    }
+
+    const directOrderMutation = await request(baseUrl, `/orders/${orderId}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${customerLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ paymentStatus: 'Lunas' }),
+    });
+    if (directOrderMutation.response.status !== 404) {
+      throw new Error('Customer dapat memutasi order lewat endpoint JSON Server.');
+    }
+    console.log('[PASS] Detail dan bukti order tidak bocor lewat JSON Server atau folder publik.');
 
     const customerStatusChange = await request(baseUrl, `/orders/${orderId}/status`, {
       method: 'PATCH',
@@ -126,10 +204,91 @@ const runAdminTests = async () => {
       },
       body: JSON.stringify({ paymentStatus: 'Lunas' }),
     });
-    if (!paymentConfirmation.response.ok || paymentConfirmation.data.data.paymentStatus !== 'Lunas') {
-      throw new Error('Admin tidak dapat mengonfirmasi pembayaran.');
+    if (paymentConfirmation.response.status !== 400) {
+      throw new Error('Admin dapat mengubah status lunas tanpa endpoint verifikasi bukti.');
     }
-    console.log('[PASS] Admin dapat mengonfirmasi pembayaran order.');
+    const prematureStatusChange = await request(baseUrl, `/api/admin/orders/${orderId}`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ status: 'Diproses' }),
+    });
+    if (prematureStatusChange.response.status !== 409) {
+      throw new Error('Admin dapat memproses order sebelum pembayaran diverifikasi.');
+    }
+    const missingRejectionReason = await request(baseUrl, `/api/admin/orders/${orderId}/payment-decision`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ decision: 'reject', reason: '' }),
+    });
+    if (missingRejectionReason.response.status !== 400) {
+      throw new Error('Backend menerima penolakan tanpa alasan.');
+    }
+
+    const rejectedPayment = await request(baseUrl, `/api/admin/orders/${orderId}/payment-decision`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ decision: 'reject', reason: 'Nominal transaksi tidak sesuai.' }),
+    });
+    if (
+      !rejectedPayment.response.ok ||
+      rejectedPayment.data.data.paymentStatus !== 'Ditolak' ||
+      rejectedPayment.data.data.paymentRejectionReason !== 'Nominal transaksi tidak sesuai.'
+    ) {
+      throw new Error('Admin gagal menolak pembayaran beserta alasannya.');
+    }
+    console.log('[PASS] Penolakan admin mewajibkan alasan dan tersimpan.');
+
+    const retryProof = await request(baseUrl, `/orders/${orderId}/payment-proof`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
+      body: createProofForm({}),
+    });
+    if (
+      !retryProof.response.ok ||
+      retryProof.data.data.paymentStatus !== 'Menunggu konfirmasi' ||
+      retryProof.data.data.status !== 'Menunggu Konfirmasi Admin'
+    ) {
+      throw new Error('Customer tidak dapat mengirim ulang bukti yang ditolak.');
+    }
+
+    const customerProofAccess = await fetch(`${baseUrl}/api/admin/orders/${orderId}/payment-proof`, {
+      headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
+    });
+    if (customerProofAccess.status !== 403) {
+      throw new Error('Customer dapat mengakses endpoint bukti pembayaran khusus admin.');
+    }
+    const adminProofAccess = await fetch(`${baseUrl}/api/admin/orders/${orderId}/payment-proof`, {
+      headers: { Authorization: `Bearer ${adminLogin.data.access_token}` },
+    });
+    if (adminProofAccess.status !== 200 || !adminProofAccess.headers.get('content-type')?.includes('image/png')) {
+      throw new Error('Admin tidak dapat melihat file bukti pembayaran.');
+    }
+
+    const approvedPayment = await request(baseUrl, `/api/admin/orders/${orderId}/payment-decision`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${adminLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    if (
+      !approvedPayment.response.ok ||
+      approvedPayment.data.data.paymentStatus !== 'Lunas' ||
+      approvedPayment.data.data.status !== 'Menunggu'
+    ) {
+      throw new Error('Konfirmasi admin tidak mengesahkan pembayaran.');
+    }
+    console.log('[PASS] Pembayaran hanya lunas setelah admin memverifikasi bukti.');
 
     const adminStatusChange = await request(baseUrl, `/orders/${orderId}/status`, {
       method: 'PATCH',
@@ -178,6 +337,11 @@ const runAdminTests = async () => {
   } finally {
     await new Promise((resolve) => httpServer.close(resolve));
     fs.writeFileSync(databasePath, originalDatabase, 'utf8');
+    for (const fileName of fs.readdirSync(paymentProofsPath)) {
+      if (!originalProofFiles.has(fileName)) {
+        fs.unlinkSync(path.join(paymentProofsPath, fileName));
+      }
+    }
   }
 };
 

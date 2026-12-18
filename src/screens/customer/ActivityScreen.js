@@ -35,6 +35,20 @@ export const ActivityScreen = () => {
           border: '#E5D6C5',
           icon: 'time',
         };
+      case 'Menunggu Konfirmasi Admin':
+        return {
+          bg: '#FFF4D8',
+          text: '#9B6B00',
+          border: '#F0DCA8',
+          icon: 'time',
+        };
+      case 'Pembayaran Ditolak':
+        return {
+          bg: '#FCEDEE',
+          text: '#B3323E',
+          border: '#F0D5D7',
+          icon: 'close-circle',
+        };
       case 'Diproses':
         return {
           bg: '#F8F3EB',

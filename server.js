@@ -28,8 +28,10 @@ const JWT_SECRET = process.env.JWT_SECRET || 'kedai_tong_djajakarta_super_secret
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 const DB_FILE = path.join(__dirname, 'db.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
+const PAYMENT_PROOFS_DIR = path.join(__dirname, 'private_uploads', 'payment-proofs');
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+fs.mkdirSync(PAYMENT_PROOFS_DIR, { recursive: true });
 
 // Akun Demo Kedai Tong Djajakarta (Mendukung hash SHA-256 dari Frontend & Plaintext)
 const DEMO_EMAIL = 'civitas@umm.ac.id';
@@ -145,6 +147,53 @@ function requireAdmin(req, res, next) {
 
 function canAccessOrder(req, order) {
   return req.user?.role === 'admin' || String(order?.userId) === String(req.user?.sub);
+}
+
+function publicOrder(order) {
+  const { paymentProofFile, clientRequestId, ...safeOrder } = order;
+  return {
+    ...safeOrder,
+    hasPaymentProof: Boolean(paymentProofFile),
+  };
+}
+
+const paymentProofUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, callback) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype?.toLowerCase())) {
+      const error = new Error('Format bukti harus JPG, PNG, atau WEBP.');
+      error.code = 'INVALID_PAYMENT_PROOF';
+      callback(error);
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+function handlePaymentProofUpload(req, res, next) {
+  paymentProofUpload.single('proof')(req, res, (error) => {
+    if (error) {
+      const message = error.code === 'LIMIT_FILE_SIZE'
+        ? 'Ukuran bukti pembayaran maksimal 5 MB.'
+        : error.message || 'Bukti pembayaran gagal diproses.';
+      return res.status(400).json({ success: false, error: message });
+    }
+
+    if (!req.file?.buffer) {
+      return res.status(400).json({ success: false, error: 'Pilih bukti pembayaran terlebih dahulu.' });
+    }
+
+    const buffer = req.file.buffer;
+    const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isWebp = buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' &&
+      buffer.toString('ascii', 8, 12) === 'WEBP';
+    if (!isPng && !isJpeg && !isWebp) {
+      return res.status(400).json({ success: false, error: 'Isi file bukan gambar JPG, PNG, atau WEBP yang valid.' });
+    }
+    next();
+  });
 }
 
 // =========================================================================
@@ -643,13 +692,27 @@ server.get('/orders', verifyToken, (req, res) => {
   try {
     const db = readDb();
     const orders = db.orders || [];
-    const userOrders = orders.filter((o) => o.userId === req.user.sub);
+    const userOrders = orders
+      .filter((order) => String(order.userId) === String(req.user.sub))
+      .map(publicOrder);
     return res.status(200).json({
       success: true,
       data: userOrders,
     });
   } catch (error) {
     return res.status(500).json({ success: false, error: 'Gagal mengambil data pesanan.' });
+  }
+});
+
+server.get('/orders/:id', verifyToken, (req, res) => {
+  try {
+    const order = (readDb().orders || []).find((item) => String(item.id) === String(req.params.id));
+    if (!order || !canAccessOrder(req, order)) {
+      return res.status(order ? 403 : 404).json({ success: false, error: 'Pesanan tidak dapat diakses.' });
+    }
+    return res.status(200).json({ success: true, data: publicOrder(order) });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Gagal mengambil detail pesanan.' });
   }
 });
 
@@ -660,7 +723,7 @@ server.get('/api/admin/orders', verifyToken, requireAdmin, (req, res) => {
     const orders = (db.orders || []).map((order) => {
       const owner = usersById.get(String(order.userId));
       return {
-        ...order,
+        ...publicOrder(order),
         customerName: order.customerName || owner?.name || 'Customer',
         userEmail: order.userEmail || owner?.email || '',
       };
@@ -668,6 +731,33 @@ server.get('/api/admin/orders', verifyToken, requireAdmin, (req, res) => {
     return res.status(200).json({ success: true, data: orders });
   } catch (_error) {
     return res.status(500).json({ success: false, error: 'Gagal mengambil daftar pesanan.' });
+  }
+});
+
+server.get('/api/admin/orders/:id/payment-proof', verifyToken, requireAdmin, (req, res) => {
+  try {
+    const order = (readDb().orders || []).find((item) => String(item.id) === String(req.params.id));
+    if (!order) return res.status(404).json({ success: false, error: 'Pesanan tidak ditemukan.' });
+    if (!order.paymentProofFile) {
+      return res.status(404).json({ success: false, error: 'Bukti pembayaran belum tersedia.' });
+    }
+
+    const fileName = path.basename(order.paymentProofFile);
+    const filePath = path.join(PAYMENT_PROOFS_DIR, fileName);
+    if (fileName !== order.paymentProofFile || !fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, error: 'File bukti pembayaran tidak ditemukan.' });
+    }
+    const contentType = {
+      '.jpg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    }[path.extname(fileName)];
+    if (!contentType) return res.status(404).json({ success: false, error: 'Format bukti pembayaran tidak valid.' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.type(contentType).sendFile(filePath);
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Bukti pembayaran gagal dimuat.' });
   }
 });
 
@@ -685,18 +775,127 @@ server.patch('/api/admin/orders/:id', verifyToken, requireAdmin, (req, res) => {
     if (status !== undefined && !validStatuses.includes(status)) {
       return res.status(400).json({ success: false, error: 'Status pesanan tidak valid.' });
     }
-    if (paymentStatus !== undefined && !['Menunggu konfirmasi', 'Lunas'].includes(paymentStatus)) {
-      return res.status(400).json({ success: false, error: 'Status pembayaran tidak valid.' });
+    if (paymentStatus !== undefined) {
+      return res.status(400).json({
+        success: false,
+        error: 'Status pembayaran hanya dapat diubah melalui proses verifikasi bukti.',
+      });
     }
-
     if (status !== undefined) order.status = status;
-    if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
+    if (status && status !== 'Dibatalkan' && order.paymentStatus !== 'Lunas') {
+      return res.status(409).json({ success: false, error: 'Pembayaran harus diverifikasi sebelum pesanan diproses.' });
+    }
     order.updatedAt = new Date().toISOString();
     db.orders = orders;
     writeDb(db);
-    return res.status(200).json({ success: true, data: order });
+    return res.status(200).json({ success: true, data: publicOrder(order) });
   } catch (_error) {
     return res.status(500).json({ success: false, error: 'Gagal memperbarui pesanan.' });
+  }
+});
+
+server.patch('/api/admin/orders/:id/payment-decision', verifyToken, requireAdmin, async (req, res) => {
+  try {
+    const db = readDb();
+    const order = (db.orders || []).find((item) => String(item.id) === String(req.params.id));
+    if (!order) return res.status(404).json({ success: false, error: 'Pesanan tidak ditemukan.' });
+    if (!order.paymentProofFile || order.paymentStatus !== 'Menunggu konfirmasi') {
+      return res.status(409).json({ success: false, error: 'Pesanan belum memiliki bukti yang menunggu verifikasi.' });
+    }
+
+    const decision = req.body?.decision;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!['approve', 'reject'].includes(decision)) {
+      return res.status(400).json({ success: false, error: 'Keputusan pembayaran tidak valid.' });
+    }
+    if (decision === 'reject' && (reason.length < 5 || reason.length > 500)) {
+      return res.status(400).json({ success: false, error: 'Alasan penolakan wajib diisi (5–500 karakter).' });
+    }
+
+    const now = new Date().toISOString();
+    if (decision === 'approve') {
+      order.paymentStatus = 'Lunas';
+      order.status = 'Menunggu';
+      order.paymentVerifiedAt = now;
+      order.paymentRejectionReason = null;
+    } else {
+      order.paymentStatus = 'Ditolak';
+      order.status = 'Pembayaran Ditolak';
+      order.paymentRejectionReason = reason;
+      order.paymentRejectedAt = now;
+    }
+    order.updatedAt = now;
+    writeDb(db);
+
+    const devices = (db.devices || []).filter(
+      (device) => String(device.userId) === String(order.userId) &&
+        device.status === 'active' && device.pushToken && isExpoPushToken(device.pushToken)
+    );
+    if (devices.length) {
+      const isApproved = decision === 'approve';
+      const tokens = Array.from(new Set(devices.map((device) => device.pushToken)));
+      try {
+        await sendExpoPushNotification({
+          tokens,
+          title: isApproved ? 'Pembayaran Dikonfirmasi' : 'Bukti Pembayaran Ditolak',
+          body: isApproved
+            ? `Pembayaran pesanan ${order.orderNumber} telah dikonfirmasi.`
+            : `Bukti pembayaran pesanan ${order.orderNumber} ditolak: ${reason}`,
+          data: { screen: 'order_detail', orderId: order.id },
+        });
+      } catch (notificationError) {
+        console.error('[PaymentDecision] Notifikasi pembayaran gagal dikirim:', notificationError.message);
+      }
+    }
+
+    return res.status(200).json({ success: true, data: publicOrder(order) });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Keputusan pembayaran gagal disimpan.' });
+  }
+});
+
+server.post('/orders/:id/payment-proof', verifyToken, handlePaymentProofUpload, (req, res) => {
+  try {
+    const db = readDb();
+    const order = (db.orders || []).find((item) => String(item.id) === String(req.params.id));
+    if (!order || String(order.userId) !== String(req.user.sub)) {
+      return res.status(order ? 403 : 404).json({ success: false, error: 'Pesanan tidak dapat diakses.' });
+    }
+    if (order.paymentStatus !== 'Ditolak') {
+      return res.status(409).json({ success: false, error: 'Bukti hanya dapat dikirim ulang setelah ditolak admin.' });
+    }
+
+    const extension = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[req.file.mimetype];
+    const fileName = `${crypto.randomBytes(16).toString('hex')}${extension}`;
+    const filePath = path.join(PAYMENT_PROOFS_DIR, fileName);
+    fs.writeFileSync(filePath, req.file.buffer, { flag: 'wx' });
+    const oldFile = order.paymentProofFile;
+    order.paymentProofFile = fileName;
+    order.paymentProofSubmittedAt = new Date().toISOString();
+    order.paymentStatus = 'Menunggu konfirmasi';
+    order.status = 'Menunggu Konfirmasi Admin';
+    order.paymentRejectionReason = null;
+    order.updatedAt = new Date().toISOString();
+    db.orders = db.orders || [];
+    try {
+      writeDb(db);
+    } catch (error) {
+      fs.unlinkSync(filePath);
+      throw error;
+    }
+    if (oldFile && path.basename(oldFile) === oldFile) {
+      const oldFilePath = path.join(PAYMENT_PROOFS_DIR, oldFile);
+      if (fs.existsSync(oldFilePath)) {
+        try {
+          fs.unlinkSync(oldFilePath);
+        } catch (cleanupError) {
+          console.error('[PaymentProof] Bukti lama gagal dibersihkan:', cleanupError.message);
+        }
+      }
+    }
+    return res.status(200).json({ success: true, data: publicOrder(order) });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Bukti pembayaran gagal disimpan.' });
   }
 });
 
@@ -747,11 +946,43 @@ server.post('/orders/:id/messages', verifyToken, (req, res) => {
  * POST /orders
  * Membuat pesanan terikat ke user yang terotentikasi
  */
-server.post('/orders', verifyToken, async (req, res) => {
+server.post('/orders', verifyToken, handlePaymentProofUpload, async (req, res) => {
   try {
     const db = readDb();
     const orders = db.orders || [];
-    const requestItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    let orderInput = req.body || {};
+    if (typeof req.body?.order === 'string') {
+      try {
+        orderInput = JSON.parse(req.body.order);
+      } catch (_error) {
+        return res.status(400).json({ success: false, error: 'Data pesanan tidak valid.' });
+      }
+    }
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: 'Bukti pembayaran wajib diunggah.' });
+    }
+    const requestId = typeof orderInput.requestId === 'string' ? orderInput.requestId.trim() : '';
+    if (requestId && !/^[a-zA-Z0-9_-]{8,128}$/.test(requestId)) {
+      return res.status(400).json({ success: false, error: 'ID permintaan pesanan tidak valid.' });
+    }
+    if (requestId) {
+      const previousSubmission = orders.find((order) => order.clientRequestId === requestId);
+      if (previousSubmission) {
+        if (String(previousSubmission.userId) !== String(req.user.sub)) {
+          return res.status(409).json({ success: false, error: 'ID permintaan pesanan sudah digunakan.' });
+        }
+        return res.status(200).json({ success: true, data: publicOrder(previousSubmission) });
+      }
+    }
+    let requestItems = orderInput.items;
+    if (typeof requestItems === 'string') {
+      try {
+        requestItems = JSON.parse(requestItems);
+      } catch (_error) {
+        return res.status(400).json({ success: false, error: 'Item pesanan tidak valid.' });
+      }
+    }
+    requestItems = Array.isArray(requestItems) ? requestItems : [];
     if (requestItems.length === 0 || requestItems.length > 30) {
       return res.status(400).json({ success: false, error: 'Item pesanan tidak valid.' });
     }
@@ -777,27 +1008,33 @@ server.post('/orders', verifyToken, async (req, res) => {
       return Math.max(highest, number);
     }, 0) + 1;
     const id = `TDJ-${String(sequence).padStart(3, '0')}`;
-    const method = req.body?.method === 'Diantar' ? 'Diantar' : 'Ambil di Kedai';
+    const method = orderInput.method === 'Diantar' ? 'Diantar' : 'Ambil di Kedai';
     const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
     const deliveryFee = method === 'Diantar' ? 3000 : 0;
+    const extension = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[req.file.mimetype];
+    const proofFileName = `${crypto.randomBytes(16).toString('hex')}${extension}`;
+    const proofFilePath = path.join(PAYMENT_PROOFS_DIR, proofFileName);
     const newOrder = {
       id,
       orderNumber: `#${id}`,
       userId: req.user.sub,
+      ...(requestId ? { clientRequestId: requestId } : {}),
       userEmail: req.user.email,
       customerName: req.user.name,
       date: 'Baru saja',
-      status: 'Menunggu',
+      status: 'Menunggu Konfirmasi Admin',
       paymentStatus: 'Menunggu konfirmasi',
       method,
       location: method === 'Diantar'
-        ? String(req.body?.location || '').trim().slice(0, 240)
+        ? String(orderInput.location || '').trim().slice(0, 240)
         : 'GKB 2 Basement, Kampus 3 UMM',
-      deliveryNotes: String(req.body?.deliveryNotes || '').trim().slice(0, 500),
+      deliveryNotes: String(orderInput.deliveryNotes || '').trim().slice(0, 500),
       deliveryFee,
       items,
       subtotal,
       total: subtotal + deliveryFee,
+      paymentProofFile: proofFileName,
+      paymentProofSubmittedAt: new Date().toISOString(),
       chatMessages: [],
       createdAt: new Date().toISOString(),
     };
@@ -806,33 +1043,17 @@ server.post('/orders', verifyToken, async (req, res) => {
     }
     orders.unshift(newOrder);
     db.orders = orders;
-    writeDb(db);
-
-    // Otomatis kirim Push Notification pembaruan pesanan jika perangkat terdaftar (Task 02)
     try {
-      const devices = db.devices || [];
-      const userDevices = devices.filter(
-        (d) => String(d.userId) === String(req.user.sub) && d.status === 'active' && d.pushToken
-      );
-      if (userDevices.length > 0) {
-        const tokens = userDevices.map((d) => d.pushToken);
-        sendExpoPushNotification({
-          tokens,
-          title: `Pesanan Masuk #${newOrder.id}`,
-          body: 'Pesanan Anda telah diterima oleh Kedai Tong Djajakarta dan segera disiapkan.',
-          data: {
-            screen: 'order_track',
-            orderId: newOrder.id,
-          },
-        }).catch(() => {});
-      }
-    } catch (_notifErr) {
-      // Abaikan kendala notifikasi agar order tetap berhasil dibuat
+      fs.writeFileSync(proofFilePath, req.file.buffer, { flag: 'wx' });
+      writeDb(db);
+    } catch (error) {
+      if (fs.existsSync(proofFilePath)) fs.unlinkSync(proofFilePath);
+      throw error;
     }
 
     return res.status(201).json({
       success: true,
-      data: newOrder,
+      data: publicOrder(newOrder),
     });
   } catch (error) {
     return res.status(500).json({ success: false, error: 'Gagal menyimpan pesanan.' });
@@ -903,6 +1124,12 @@ const handleUpdateOrderStatus = async (req, res) => {
     const validStatuses = ['Menunggu', 'Diproses', 'Sedang Diantar', 'Siap Diambil', 'Selesai', 'Dibatalkan'];
     if (!validStatuses.includes(targetStatus)) {
       return res.status(400).json({ success: false, error: 'Status pesanan tidak valid.' });
+    }
+    if (targetStatus !== 'Dibatalkan' && currentOrder.paymentStatus !== 'Lunas') {
+      return res.status(409).json({
+        success: false,
+        error: 'Pembayaran harus diverifikasi sebelum pesanan diproses.',
+      });
     }
 
     const previousStatus = isNewOrderSynced ? 'Menunggu' : currentOrder.status;
@@ -1464,6 +1691,12 @@ server.get('/menus', (req, res, next) => {
 // PUBLIC REST API ROUTER (Menus & static data)
 // =========================================================================
 // Endpoint GET /menus dan GET /menus/:id tetap publik sesuai Week 4
+server.use((req, res, next) => {
+  if (!/^\/orders(?:\/|$)/.test(req.path)) return next();
+  return verifyToken(req, res, () =>
+    res.status(404).json({ success: false, error: 'Endpoint pesanan tidak ditemukan.' })
+  );
+});
 server.use((req, res, next) => {
   const isMenuMutation = /^\/menus(?:\/|$)/.test(req.path) &&
     ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);

@@ -132,6 +132,22 @@ export const AppProvider = ({ children }) => {
     }
   }, []);
 
+  const refreshCustomerOrders = useCallback(async () => {
+    const customerOrders = await fetchCustomerOrders();
+    if (isMountedRef.current) setOrders(customerOrders);
+    return customerOrders;
+  }, []);
+
+  const syncCustomerOrder = useCallback((order) => {
+    setOrders((previous) => {
+      const alreadyExists = previous.some((item) => item.id === order.id);
+      return alreadyExists
+        ? previous.map((item) => item.id === order.id ? order : item)
+        : [order, ...previous];
+    });
+    setActiveOrderId(order.id);
+  }, []);
+
   const updateName = useCallback((name) => {
     const normalizedName = name.trim();
     if (!normalizedName) return false;
@@ -670,13 +686,14 @@ export const AppProvider = ({ children }) => {
   }, [orders, activeOrderId]);
 
   // Create New Order after payment confirmation
-  const createOrder = useCallback(async () => {
+  const createOrder = useCallback(async (proofUri, requestId) => {
     const newOrder = await createCustomerOrder({
+      requestId,
       method: deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai',
       location: deliveryMethod === 'diantar' ? deliveryLocation.trim() : '',
       deliveryNotes: deliveryNotes.trim(),
       items: cartItems.map((item) => ({ id: item.id, quantity: item.quantity })),
-    });
+    }, proofUri);
     setOrders((prev) => [newOrder, ...prev]);
     setActiveOrderId(newOrder.id);
     clearCart();
@@ -819,6 +836,8 @@ export const AppProvider = ({ children }) => {
       setOrderStatusDirect,
       sendChatMessage,
       loadOrderMessages,
+      refreshCustomerOrders,
+      syncCustomerOrder,
       selectedCategory,
       setSelectedCategory,
       // Auth & Security state & methods
@@ -873,6 +892,8 @@ export const AppProvider = ({ children }) => {
       setOrderStatusDirect,
       sendChatMessage,
       loadOrderMessages,
+      refreshCustomerOrders,
+      syncCustomerOrder,
       selectedCategory,
       authState,
       currentUser,

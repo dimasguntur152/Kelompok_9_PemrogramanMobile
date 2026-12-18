@@ -17,7 +17,12 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import { formatRupiah } from '../../data/mockData';
-import { fetchAdminOrders, updateAdminOrder } from '../../services/orderService';
+import {
+  decideAdminPayment,
+  fetchAdminOrders,
+  fetchAdminPaymentProof,
+  updateAdminOrder,
+} from '../../services/orderService';
 import { deleteAdminMenu, saveAdminMenu } from '../../services/adminService';
 
 const SECTIONS = [
@@ -73,6 +78,12 @@ const AdminDashboardScreen = () => {
   const [chatText, setChatText] = useState('');
   const [chatError, setChatError] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [paymentReviewOrder, setPaymentReviewOrder] = useState(null);
+  const [paymentProofUri, setPaymentProofUri] = useState(null);
+  const [paymentProofLoading, setPaymentProofLoading] = useState(false);
+  const [paymentReviewError, setPaymentReviewError] = useState('');
+  const [paymentDecisionLoading, setPaymentDecisionLoading] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
 
   useEffect(() => {
     loadMenus({ demoDelayMs: 0 });
@@ -213,6 +224,47 @@ const AdminDashboardScreen = () => {
       if (selectedOrder?.id === order.id) setSelectedOrder(updated);
     } catch (error) {
       setOrdersError(error.message || 'Pesanan gagal diperbarui.');
+    }
+  };
+
+  const openPaymentReview = async (order) => {
+    setPaymentReviewOrder(order);
+    setPaymentProofUri(null);
+    setPaymentReviewError('');
+    setRejectionReason('');
+    setPaymentProofLoading(true);
+    try {
+      const proof = await fetchAdminPaymentProof(order.id);
+      setPaymentProofUri(proof);
+    } catch (error) {
+      setPaymentReviewError(error.message || 'Bukti pembayaran gagal dimuat.');
+    } finally {
+      setPaymentProofLoading(false);
+    }
+  };
+
+  const handlePaymentDecision = async (decision) => {
+    if (!paymentReviewOrder || paymentDecisionLoading) return;
+    if (decision === 'reject' && rejectionReason.trim().length < 5) {
+      setPaymentReviewError('Alasan penolakan minimal 5 karakter.');
+      return;
+    }
+
+    setPaymentDecisionLoading(true);
+    setPaymentReviewError('');
+    try {
+      const updated = await decideAdminPayment(
+        paymentReviewOrder.id,
+        decision,
+        rejectionReason.trim()
+      );
+      setOrders((previous) => previous.map((order) => order.id === updated.id ? updated : order));
+      setPaymentReviewOrder(null);
+      setPaymentProofUri(null);
+    } catch (error) {
+      setPaymentReviewError(error.message || 'Keputusan pembayaran gagal disimpan.');
+    } finally {
+      setPaymentDecisionLoading(false);
     }
   };
 
@@ -427,6 +479,7 @@ const AdminDashboardScreen = () => {
                 <Text style={[styles.tableHeading, styles.customerColumn]}>CUSTOMER</Text>
                 <Text style={[styles.tableHeading, styles.orderItemsColumn]}>RINGKASAN</Text>
                 <Text style={[styles.tableHeading, styles.orderTotalColumn]}>TOTAL</Text>
+                <Text style={[styles.tableHeading, styles.paymentProofColumn]}>BUKTI BAYAR</Text>
                 <Text style={[styles.tableHeading, styles.paymentColumn]}>PEMBAYARAN</Text>
                 <Text style={[styles.tableHeading, styles.orderStatusColumn]}>STATUS</Text>
                 <Text style={[styles.tableHeading, styles.orderActionsColumn]}>AKSI</Text>
@@ -443,8 +496,22 @@ const AdminDashboardScreen = () => {
                   </View>
                   <Text style={[styles.tableCell, styles.orderItemsColumn]} numberOfLines={2}>{(order.items || []).map((item) => `${item.name} ×${item.quantity}`).join(', ') || 'Tidak ada item'}</Text>
                   <Text style={[styles.tableCellStrong, styles.orderTotalColumn]}>{formatRupiah(order.total || 0)}</Text>
+                  <View style={[styles.paymentProofColumn, styles.statusCell]}>
+                    {order.hasPaymentProof ? (
+                      <TouchableOpacity style={styles.reviewButton} onPress={() => openPaymentReview(order)}>
+                        <Text style={styles.reviewButtonText}>
+                          {order.paymentStatus === 'Menunggu konfirmasi' ? 'Verifikasi' : 'Lihat bukti'}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={styles.mutedSmall}>Belum diunggah</Text>
+                    )}
+                  </View>
                   <View style={[styles.paymentColumn, styles.statusCell]}>
-                    <StatusPill value={order.paymentStatus === 'Lunas' ? 'Lunas' : 'Belum dikonfirmasi'} tone={order.paymentStatus === 'Lunas' ? 'green' : 'amber'} />
+                    <StatusPill
+                      value={order.paymentStatus || 'Menunggu bukti'}
+                      tone={order.paymentStatus === 'Lunas' ? 'green' : order.paymentStatus === 'Ditolak' ? 'red' : 'amber'}
+                    />
                   </View>
                   <View style={[styles.orderStatusColumn, styles.statusCell]}><StatusPill value={order.status || 'Menunggu'} /></View>
                   <View style={[styles.orderActionsColumn, styles.orderActionStack]}>
@@ -452,12 +519,7 @@ const AdminDashboardScreen = () => {
                       <Ionicons name="chatbubble-ellipses-outline" size={14} color={COLORS.ink} />
                       <Text style={styles.chatActionText}>Chat</Text>
                     </TouchableOpacity>
-                    {order.paymentStatus !== 'Lunas' && (
-                      <TouchableOpacity style={styles.confirmPayButton} onPress={() => updateOrder(order, { paymentStatus: 'Lunas' })}>
-                        <Text style={styles.confirmPayText}>Konfirmasi bayar</Text>
-                      </TouchableOpacity>
-                    )}
-                    {order.status !== 'Selesai' && order.status !== 'Dibatalkan' && (
+                    {order.status !== 'Selesai' && order.status !== 'Dibatalkan' && order.paymentStatus === 'Lunas' && (
                       <TouchableOpacity style={styles.nextStatusButton} onPress={() => updateOrder(order, { status: nextOrderStatus(order) })}>
                         <Text style={styles.nextStatusText}>→ {nextOrderStatus(order)}</Text>
                       </TouchableOpacity>
@@ -516,6 +578,68 @@ const AdminDashboardScreen = () => {
           {activeSection === 'orders' && renderOrdersPanel()}
         </ScrollView>
       </View>
+
+      <Modal visible={Boolean(paymentReviewOrder)} transparent animationType="slide" onRequestClose={() => setPaymentReviewOrder(null)}>
+        <View style={styles.modalBackdrop}>
+          <KeyboardAvoidingView style={styles.paymentReviewModal} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <ScrollView contentContainerStyle={styles.paymentReviewContent} keyboardShouldPersistTaps="handled">
+              <View style={styles.chatHeader}>
+                <View style={styles.chatHeaderCopy}>
+                  <Text style={styles.panelTitle}>Verifikasi Pembayaran</Text>
+                  <Text style={styles.panelSubtitle}>{paymentReviewOrder?.orderNumber} · {formatRupiah(paymentReviewOrder?.total || 0)}</Text>
+                </View>
+                <TouchableOpacity style={styles.iconButton} onPress={() => setPaymentReviewOrder(null)} accessibilityLabel="Tutup verifikasi">
+                  <Ionicons name="close" size={19} color={COLORS.muted} />
+                </TouchableOpacity>
+              </View>
+              {paymentProofLoading ? (
+                <View style={styles.proofLoading}><ActivityIndicator color={COLORS.red} /><Text style={styles.mutedSmall}>Memuat bukti pembayaran...</Text></View>
+              ) : paymentProofUri ? (
+                <Image source={{ uri: paymentProofUri }} style={styles.paymentProofImage} resizeMode="contain" />
+              ) : (
+                <Text style={styles.errorText}>{paymentReviewError || 'Bukti pembayaran tidak tersedia.'}</Text>
+              )}
+              <Text style={styles.paymentReviewHint}>Cocokkan merchant, nominal, waktu, dan transaksi di rekening QRIS kedai.</Text>
+              {paymentReviewOrder?.paymentStatus === 'Menunggu konfirmasi' ? (
+                <>
+                  <Text style={styles.fieldLabel}>Alasan penolakan (wajib saat menolak)</Text>
+                  <TextInput
+                    style={[styles.textInput, styles.multilineInput]}
+                    value={rejectionReason}
+                    onChangeText={(value) => {
+                      setRejectionReason(value);
+                      setPaymentReviewError('');
+                    }}
+                    placeholder="Contoh: Nominal tidak sesuai dengan total pesanan."
+                    placeholderTextColor={COLORS.muted}
+                    multiline
+                    maxLength={500}
+                  />
+                </>
+              ) : null}
+              {paymentReviewError ? <Text style={styles.errorText}>{paymentReviewError}</Text> : null}
+              {paymentReviewOrder?.paymentStatus === 'Menunggu konfirmasi' ? (
+                <View style={styles.paymentDecisionActions}>
+                  <TouchableOpacity
+                    style={[styles.rejectPaymentButton, (paymentDecisionLoading || paymentProofLoading || !paymentProofUri) && styles.disabledButton]}
+                    onPress={() => handlePaymentDecision('reject')}
+                    disabled={paymentDecisionLoading || paymentProofLoading || !paymentProofUri}
+                  >
+                    <Text style={styles.rejectPaymentText}>Tolak</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.approvePaymentButton, (paymentDecisionLoading || paymentProofLoading || !paymentProofUri) && styles.disabledButton]}
+                    onPress={() => handlePaymentDecision('approve')}
+                    disabled={paymentDecisionLoading || paymentProofLoading || !paymentProofUri}
+                  >
+                    {paymentDecisionLoading ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.approvePaymentText}>Konfirmasi Pembayaran</Text>}
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
 
       <Modal visible={Boolean(selectedOrder)} transparent animationType="slide" onRequestClose={() => setSelectedOrder(null)}>
         <View style={styles.modalBackdrop}>
@@ -719,21 +843,32 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   smallAction: { width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.line, borderRadius: 6 },
   deleteAction: { borderColor: '#F0D5D7' },
-  orderTable: { minWidth: 1160 },
+  orderTable: { minWidth: 1280 },
   orderHeaderRow: { height: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#F8F7F4' },
   orderRow: { minHeight: 78, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#F1F0EC' },
   orderNoColumn: { width: 115 },
   customerColumn: { width: 165, paddingRight: 10 },
   orderItemsColumn: { width: 205, paddingRight: 12 },
   orderTotalColumn: { width: 105 },
+  paymentProofColumn: { width: 145, paddingRight: 8 },
   paymentColumn: { width: 150 },
   orderStatusColumn: { width: 130 },
   orderActionsColumn: { width: 190 },
   orderActionStack: { gap: 4, alignItems: 'flex-start', paddingVertical: 5 },
   chatAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1, borderColor: COLORS.line, borderRadius: 5 },
   chatActionText: { color: COLORS.ink, fontSize: 9, fontWeight: '700' },
-  confirmPayButton: { paddingHorizontal: 8, paddingVertical: 5, backgroundColor: '#EAF5EE', borderRadius: 5 },
-  confirmPayText: { color: COLORS.green, fontSize: 8, fontWeight: '800' },
+  reviewButton: { paddingHorizontal: 8, paddingVertical: 6, backgroundColor: '#FFF4D8', borderRadius: 5 },
+  reviewButtonText: { color: COLORS.amber, fontSize: 8, fontWeight: '800', textAlign: 'center' },
+  paymentReviewModal: { width: '100%', maxWidth: 620, maxHeight: '92%', backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden' },
+  paymentReviewContent: { padding: 18 },
+  paymentProofImage: { width: '100%', height: 360, marginTop: 12, backgroundColor: COLORS.canvas, borderRadius: 8 },
+  proofLoading: { height: 220, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  paymentReviewHint: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 10, marginBottom: 14 },
+  paymentDecisionActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, marginTop: 12 },
+  rejectPaymentButton: { minHeight: 40, minWidth: 110, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: '#FCEDEE', borderRadius: 7 },
+  rejectPaymentText: { color: COLORS.red, fontSize: 10, fontWeight: '800' },
+  approvePaymentButton: { minHeight: 40, minWidth: 180, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: COLORS.green, borderRadius: 7 },
+  approvePaymentText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   nextStatusButton: { paddingHorizontal: 8, paddingVertical: 5, backgroundColor: '#FFF4D8', borderRadius: 5 },
   nextStatusText: { color: COLORS.amber, fontSize: 8, fontWeight: '800' },
   emptyText: { color: COLORS.muted, textAlign: 'center', fontSize: 11, padding: 24 },

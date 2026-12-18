@@ -74,6 +74,30 @@ export const OrderDetailScreen = () => {
           )}
         </View>
 
+        {activeOrder.paymentStatus !== 'Lunas' && (
+          <View style={styles.paymentNotice}>
+            <Text style={styles.paymentNoticeTitle}>
+              {activeOrder.paymentStatus === 'Ditolak'
+                ? 'Bukti pembayaran ditolak'
+                : 'Menunggu konfirmasi admin'}
+            </Text>
+            <Text style={styles.paymentNoticeText}>
+              {activeOrder.paymentStatus === 'Ditolak'
+                ? activeOrder.paymentRejectionReason || 'Silakan kirim ulang bukti pembayaran yang sesuai.'
+                : 'Pesanan akan berhasil setelah bukti pembayaran diverifikasi.'}
+            </Text>
+            {activeOrder.paymentStatus === 'Ditolak' ? (
+              <TouchableOpacity
+                style={styles.retryPaymentButton}
+                onPress={() => navigateTo('payment_retry', { orderId: activeOrder.id })}
+                accessibilityRole="button"
+              >
+                <Text style={styles.retryPaymentText}>Kirim ulang bukti</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        )}
+
         {/* Metode Penerimaan */}
         <View style={styles.card}>
           <Text style={styles.cardSectionTitle}>Metode Penerimaan</Text>
@@ -160,18 +184,32 @@ export const OrderDetailScreen = () => {
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.trackBtn}
-          onPress={() => navigateTo('order_track')}
+          onPress={() => {
+            if (activeOrder.paymentStatus === 'Lunas') {
+              navigateTo('order_track');
+            } else if (activeOrder.paymentStatus === 'Ditolak') {
+              navigateTo('payment_retry', { orderId: activeOrder.id });
+            } else {
+              navigateTo('payment_waiting', { orderId: activeOrder.id });
+            }
+          }}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Lacak Pesanan"
         >
           <Ionicons
-            name="navigate-circle-outline"
+            name={activeOrder.paymentStatus === 'Lunas' ? 'navigate-circle-outline' : 'time-outline'}
             size={20}
             color={colors.surface}
             style={{ marginRight: 8 }}
           />
-          <Text style={styles.trackBtnText}>Lacak Pesanan</Text>
+          <Text style={styles.trackBtnText}>
+            {activeOrder.paymentStatus === 'Lunas'
+              ? 'Lacak Pesanan'
+              : activeOrder.paymentStatus === 'Ditolak'
+                ? 'Kirim Ulang Bukti'
+                : 'Menunggu Konfirmasi'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -203,6 +241,23 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.04,
     shadowRadius: 3,
   },
+  paymentNotice: {
+    backgroundColor: '#FFF4D8',
+    padding: 14,
+    borderRadius: 12,
+    marginBottom: 14,
+  },
+  paymentNoticeTitle: { color: colors.textPrimary, fontSize: 13, fontWeight: '700' },
+  paymentNoticeText: { color: colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  retryPaymentButton: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 8,
+    marginTop: 10,
+  },
+  retryPaymentText: { color: colors.surface, fontSize: 12, fontWeight: '700' },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

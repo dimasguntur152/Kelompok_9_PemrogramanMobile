@@ -10,12 +10,15 @@ import { getBaseUrl, API_BASE_URL } from './menuService';
  */
 export const authenticatedFetch = async (endpoint, options = {}) => {
   const token = await getItem('access_token');
-  
+  const isMultipart =
+    typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers = {
-    'Content-Type': 'application/json',
     'Accept': 'application/json',
     ...(options.headers || {}),
   };
+  if (!isMultipart && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;

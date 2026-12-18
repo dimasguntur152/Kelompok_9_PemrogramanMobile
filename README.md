@@ -45,10 +45,12 @@ Aplikasi ini berfokus **HANYA UNTUK CUSTOMER / PEMBELI** (mahasiswa, dosen, pega
      - **AMBIL DI KEDAI**: Menampilkan info titik ambil di GKB 2 Basement, Kampus 3 UMM (tanpa meminta input alamat).
    - Validasi inline yang bersih jika lokasi belum diisi atau metode belum dipilih.
 5. **Pembayaran (QRIS Only)**:
-   - Menampilkan total tagihan, mock graphic QRIS resmi berstandar nasional, dan panduan langkah pembayaran scan e-wallet / mobile banking.
-   - Tombol *"Saya Sudah Membayar"*.
-6. **Konfirmasi Pembayaran**:
-   - Modal konfirmasi memastikan customer telah membayar melalui QRIS sebelum pesanan dibuat.
+   - Menampilkan QRIS resmi kedai dari gambar yang disediakan, total tagihan, dan ringkasan pesanan.
+   - Customer mengunggah screenshot/foto pembayaran. Bukti wajib berformat JPG, PNG, atau WEBP dan maksimal 5 MB.
+6. **Verifikasi Pembayaran**:
+   - Pesanan dan bukti tersimpan dengan status `Menunggu Konfirmasi Admin`; customer tidak langsung dianggap berhasil.
+   - Admin membuka bukti pada kelola pesanan, mencocokkan transaksi QRIS, lalu mengonfirmasi atau menolak dengan alasan.
+   - Pembayaran ditolak dapat dikirim ulang oleh customer. Halaman menunggu memeriksa keputusan admin dan berpindah ke pesanan berhasil setelah pembayaran dikonfirmasi.
 7. **Pesanan Berhasil**:
    - Icon checkmark elegan, nomor pesanan (`#TDJ-00X`), status `Menunggu`, metode penerimaan, dan tombol *"Lihat Detail Pesanan"*.
 8. **Detail Pesanan**:

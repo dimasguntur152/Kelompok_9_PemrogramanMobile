@@ -12,7 +12,10 @@ import { colors } from '../theme/colors';
 
 export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const [devicePreset, setDevicePreset] = useState('normal');
+  const [selectedPreset, setSelectedPreset] = useState(null);
+  const devicePreset = selectedPreset || (
+    windowWidth >= 1000 ? 'full' : windowWidth >= 700 ? 'tablet' : 'normal'
+  );
 
   const isWebOrWide = Platform.OS === 'web' && windowWidth > 550;
 
@@ -58,7 +61,7 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
                 styles.presetBtn,
                 devicePreset === 'small' && styles.presetBtnActive,
               ]}
-              onPress={() => setDevicePreset('small')}
+              onPress={() => setSelectedPreset('small')}
               accessibilityRole="button"
               accessibilityLabel="Uji tampilan layar kecil 360px"
             >
@@ -82,7 +85,7 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
                 styles.presetBtn,
                 devicePreset === 'normal' && styles.presetBtnActive,
               ]}
-              onPress={() => setDevicePreset('normal')}
+              onPress={() => setSelectedPreset('normal')}
               accessibilityRole="button"
               accessibilityLabel="Uji tampilan layar normal 400px"
             >
@@ -106,7 +109,7 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
                 styles.presetBtn,
                 devicePreset === 'tablet' && styles.presetBtnActive,
               ]}
-              onPress={() => setDevicePreset('tablet')}
+              onPress={() => setSelectedPreset('tablet')}
               accessibilityRole="button"
               accessibilityLabel="Uji tampilan tablet 720px"
             >
@@ -130,7 +133,7 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
                 styles.presetBtn,
                 devicePreset === 'full' && styles.presetBtnActive,
               ]}
-              onPress={() => setDevicePreset('full')}
+              onPress={() => setSelectedPreset('full')}
               accessibilityRole="button"
               accessibilityLabel="Uji tampilan layar penuh"
             >
