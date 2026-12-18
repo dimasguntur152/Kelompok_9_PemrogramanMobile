@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Image,
   Modal,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -26,13 +27,22 @@ export const PaymentScreen = () => {
 
   // State for Payment Confirmation Modal
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
-  const handleConfirmPayment = () => {
-    setShowConfirmModal(false);
-    // Create the order into the active state & list
-    const newOrder = createOrder();
-    // Navigate strictly to order_success
-    navigateTo('order_success', { orderId: newOrder.id });
+  const handleConfirmPayment = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    setPaymentError('');
+    try {
+      const newOrder = await createOrder();
+      setShowConfirmModal(false);
+      navigateTo('order_success', { orderId: newOrder.id });
+    } catch (error) {
+      setPaymentError(error.message || 'Pesanan gagal disimpan. Silakan coba kembali.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -223,6 +233,7 @@ export const PaymentScreen = () => {
           <Text style={styles.paidBtnText}>Saya Sudah Membayar</Text>
         </TouchableOpacity>
       </View>
+      {paymentError ? <Text style={styles.paymentError}>{paymentError}</Text> : null}
 
       {/* 26. Modal Konfirmasi Pembayaran */}
       <Modal
@@ -297,11 +308,14 @@ export const PaymentScreen = () => {
               <TouchableOpacity
                 style={styles.modalConfirmBtn}
                 onPress={handleConfirmPayment}
+                disabled={isSubmitting}
                 activeOpacity={0.85}
               >
-                <Text style={styles.modalConfirmText}>
-                  Konfirmasi Pembayaran
-                </Text>
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color={colors.textInverse} />
+                ) : (
+                  <Text style={styles.modalConfirmText}>Konfirmasi Pembayaran</Text>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -315,6 +329,14 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  paymentError: {
+    color: colors.primary,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    fontSize: 12,
+    textAlign: 'center',
   },
   scrollArea: {
     flex: 1,

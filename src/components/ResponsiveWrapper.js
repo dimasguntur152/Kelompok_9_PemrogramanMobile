@@ -10,11 +10,15 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme/colors';
 
-export const ResponsiveWrapper = ({ children }) => {
+export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const [devicePreset, setDevicePreset] = useState('normal');
 
   const isWebOrWide = Platform.OS === 'web' && windowWidth > 550;
+
+  if (isAdmin) {
+    return <View style={[styles.outerContainer, styles.adminOuter]}>{children}</View>;
+  }
 
   // Determine frame width
   let frameWidth = '100%';
@@ -185,6 +189,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#1C1917',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  adminOuter: {
+    alignItems: 'stretch',
+    justifyContent: 'flex-start',
+    backgroundColor: '#F6F5F2',
   },
   topControlBar: {
     width: '100%',

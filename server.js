@@ -35,6 +35,7 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 const DEMO_EMAIL = 'civitas@umm.ac.id';
 const DEMO_PASSWORD_RAW = 'KedaiTong123';
 const DEMO_PASSWORD_HASH = crypto.createHash('sha256').update(DEMO_PASSWORD_RAW).digest('hex');
+const ADMIN_EMAIL = 'admin@gmail.com';
 
 const server = jsonServer.create();
 const router = jsonServer.router(DB_FILE);
@@ -135,6 +136,17 @@ function verifyToken(req, res, next) {
   });
 }
 
+function requireAdmin(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ success: false, error: 'Akses khusus administrator.' });
+  }
+  next();
+}
+
+function canAccessOrder(req, order) {
+  return req.user?.role === 'admin' || String(order?.userId) === String(req.user?.sub);
+}
+
 // =========================================================================
 // PUBLIC AUTH ENDPOINTS (Register, Login)
 // =========================================================================
@@ -168,6 +180,13 @@ const handleRegister = async (req, res) => {
     const db = readDb();
     const users = db.users || [];
     const normalizedEmail = email.trim().toLowerCase();
+
+    if (normalizedEmail === ADMIN_EMAIL) {
+      return res.status(403).json({
+        success: false,
+        error: 'Email tersebut dikhususkan untuk administrator.',
+      });
+    }
 
     // Check if email already registered
     const exists = users.find((u) => u.email.toLowerCase() === normalizedEmail);
@@ -246,7 +265,10 @@ const handleLogin = async (req, res) => {
     // Autentikasi kredensial pengguna:
     // 1. Akun demo "civitas@umm.ac.id" & "KedaiTong123": cocokkan hash SHA-256 dari frontend atau teks aslinya
     let isMatch = false;
-    if (user.email.toLowerCase() === DEMO_EMAIL) {
+    if (user.email.toLowerCase() === ADMIN_EMAIL && user.role === 'admin') {
+      isMatch = await bcrypt.compare(password, user.passwordHash || '');
+    }
+    if (!isMatch && user.email.toLowerCase() === DEMO_EMAIL) {
       if (password === DEMO_PASSWORD_HASH || password === DEMO_PASSWORD_RAW) {
         isMatch = true;
       }
@@ -547,7 +569,7 @@ function handleMenuImageFile(req, res, next) {
   });
 }
 
-server.post('/api/upload-foto', verifyToken, handleMenuImageFile, async (req, res) => {
+server.post('/api/upload-foto', verifyToken, requireAdmin, handleMenuImageFile, async (req, res) => {
   const menuName = String(req.body?.menuName || '').trim();
   if (!menuName) {
     fs.unlink(req.file.path, () => {});
@@ -631,6 +653,96 @@ server.get('/orders', verifyToken, (req, res) => {
   }
 });
 
+server.get('/api/admin/orders', verifyToken, requireAdmin, (req, res) => {
+  try {
+    const db = readDb();
+    const usersById = new Map((db.users || []).map((user) => [String(user.id), user]));
+    const orders = (db.orders || []).map((order) => {
+      const owner = usersById.get(String(order.userId));
+      return {
+        ...order,
+        customerName: order.customerName || owner?.name || 'Customer',
+        userEmail: order.userEmail || owner?.email || '',
+      };
+    });
+    return res.status(200).json({ success: true, data: orders });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Gagal mengambil daftar pesanan.' });
+  }
+});
+
+server.patch('/api/admin/orders/:id', verifyToken, requireAdmin, (req, res) => {
+  try {
+    const db = readDb();
+    const orders = db.orders || [];
+    const order = orders.find((item) => String(item.id) === String(req.params.id));
+    if (!order) {
+      return res.status(404).json({ success: false, error: 'Pesanan tidak ditemukan.' });
+    }
+
+    const { status, paymentStatus } = req.body || {};
+    const validStatuses = ['Menunggu', 'Diproses', 'Sedang Diantar', 'Siap Diambil', 'Selesai', 'Dibatalkan'];
+    if (status !== undefined && !validStatuses.includes(status)) {
+      return res.status(400).json({ success: false, error: 'Status pesanan tidak valid.' });
+    }
+    if (paymentStatus !== undefined && !['Menunggu konfirmasi', 'Lunas'].includes(paymentStatus)) {
+      return res.status(400).json({ success: false, error: 'Status pembayaran tidak valid.' });
+    }
+
+    if (status !== undefined) order.status = status;
+    if (paymentStatus !== undefined) order.paymentStatus = paymentStatus;
+    order.updatedAt = new Date().toISOString();
+    db.orders = orders;
+    writeDb(db);
+    return res.status(200).json({ success: true, data: order });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Gagal memperbarui pesanan.' });
+  }
+});
+
+server.get('/orders/:id/messages', verifyToken, (req, res) => {
+  try {
+    const order = (readDb().orders || []).find((item) => String(item.id) === String(req.params.id));
+    if (!order || !canAccessOrder(req, order)) {
+      return res.status(order ? 403 : 404).json({ success: false, error: 'Pesanan tidak dapat diakses.' });
+    }
+    return res.status(200).json({ success: true, data: order.chatMessages || [] });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Gagal mengambil pesan.' });
+  }
+});
+
+server.post('/orders/:id/messages', verifyToken, (req, res) => {
+  try {
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!text || text.length > 1000) {
+      return res.status(400).json({ success: false, error: 'Pesan wajib diisi dan maksimal 1000 karakter.' });
+    }
+
+    const db = readDb();
+    const orders = db.orders || [];
+    const order = orders.find((item) => String(item.id) === String(req.params.id));
+    if (!order || !canAccessOrder(req, order)) {
+      return res.status(order ? 403 : 404).json({ success: false, error: 'Pesanan tidak dapat diakses.' });
+    }
+
+    const now = new Date();
+    const message = {
+      id: `msg_${now.getTime()}_${crypto.randomBytes(3).toString('hex')}`,
+      sender: req.user.role === 'admin' ? 'seller' : 'customer',
+      text,
+      time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      createdAt: now.toISOString(),
+    };
+    order.chatMessages = [...(order.chatMessages || []), message];
+    db.orders = orders;
+    writeDb(db);
+    return res.status(201).json({ success: true, data: message });
+  } catch (_error) {
+    return res.status(500).json({ success: false, error: 'Gagal mengirim pesan.' });
+  }
+});
+
 /**
  * POST /orders
  * Membuat pesanan terikat ke user yang terotentikasi
@@ -639,12 +751,59 @@ server.post('/orders', verifyToken, async (req, res) => {
   try {
     const db = readDb();
     const orders = db.orders || [];
+    const requestItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (requestItems.length === 0 || requestItems.length > 30) {
+      return res.status(400).json({ success: false, error: 'Item pesanan tidak valid.' });
+    }
+
+    const items = [];
+    for (const requestedItem of requestItems) {
+      const menu = (db.menus || []).find((item) => String(item.id) === String(requestedItem.id));
+      const quantity = Number(requestedItem.quantity);
+      if (!menu || menu.status === 'habis' || !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+        return res.status(400).json({ success: false, error: 'Menu atau jumlah pesanan tidak valid.' });
+      }
+      items.push({
+        id: String(menu.id),
+        name: menu.name,
+        price: Number(menu.price),
+        quantity,
+        subtotal: Number(menu.price) * quantity,
+      });
+    }
+
+    const sequence = orders.reduce((highest, order) => {
+      const number = Number(String(order.id).match(/(\d+)$/)?.[1] || 0);
+      return Math.max(highest, number);
+    }, 0) + 1;
+    const id = `TDJ-${String(sequence).padStart(3, '0')}`;
+    const method = req.body?.method === 'Diantar' ? 'Diantar' : 'Ambil di Kedai';
+    const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+    const deliveryFee = method === 'Diantar' ? 3000 : 0;
     const newOrder = {
-      ...req.body,
-      id: `TDJ-00${orders.length + 1}`,
+      id,
+      orderNumber: `#${id}`,
       userId: req.user.sub,
+      userEmail: req.user.email,
+      customerName: req.user.name,
+      date: 'Baru saja',
+      status: 'Menunggu',
+      paymentStatus: 'Menunggu konfirmasi',
+      method,
+      location: method === 'Diantar'
+        ? String(req.body?.location || '').trim().slice(0, 240)
+        : 'GKB 2 Basement, Kampus 3 UMM',
+      deliveryNotes: String(req.body?.deliveryNotes || '').trim().slice(0, 500),
+      deliveryFee,
+      items,
+      subtotal,
+      total: subtotal + deliveryFee,
+      chatMessages: [],
       createdAt: new Date().toISOString(),
     };
+    if (method === 'Diantar' && !newOrder.location) {
+      return res.status(400).json({ success: false, error: 'Lokasi pengantaran wajib diisi.' });
+    }
     orders.unshift(newOrder);
     db.orders = orders;
     writeDb(db);
@@ -733,6 +892,17 @@ const handleUpdateOrderStatus = async (req, res) => {
       }
     } else {
       currentOrder = orders[orderIndex];
+    }
+
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Hanya administrator yang dapat mengubah status pesanan.' });
+    }
+    if (!isNewOrderSynced && !canAccessOrder(req, currentOrder)) {
+      return res.status(403).json({ success: false, error: 'Pesanan tidak dapat diakses.' });
+    }
+    const validStatuses = ['Menunggu', 'Diproses', 'Sedang Diantar', 'Siap Diambil', 'Selesai', 'Dibatalkan'];
+    if (!validStatuses.includes(targetStatus)) {
+      return res.status(400).json({ success: false, error: 'Status pesanan tidak valid.' });
     }
 
     const previousStatus = isNewOrderSynced ? 'Menunggu' : currentOrder.status;
@@ -856,10 +1026,10 @@ const handleUpdateOrderStatus = async (req, res) => {
   }
 };
 
-server.patch('/api/orders/:id/status', handleUpdateOrderStatus);
-server.patch('/orders/:id/status', handleUpdateOrderStatus);
-server.post('/api/orders/:id/status', handleUpdateOrderStatus);
-server.post('/orders/:id/status', handleUpdateOrderStatus);
+server.patch('/api/orders/:id/status', verifyToken, handleUpdateOrderStatus);
+server.patch('/orders/:id/status', verifyToken, handleUpdateOrderStatus);
+server.post('/api/orders/:id/status', verifyToken, handleUpdateOrderStatus);
+server.post('/orders/:id/status', verifyToken, handleUpdateOrderStatus);
 
 // =========================================================================
 // WEEK 11: PUSH NOTIFICATION BACKEND ENDPOINTS (Task 01 & Task 02)
@@ -1294,6 +1464,12 @@ server.get('/menus', (req, res, next) => {
 // PUBLIC REST API ROUTER (Menus & static data)
 // =========================================================================
 // Endpoint GET /menus dan GET /menus/:id tetap publik sesuai Week 4
+server.use((req, res, next) => {
+  const isMenuMutation = /^\/menus(?:\/|$)/.test(req.path) &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  if (!isMenuMutation) return next();
+  return verifyToken(req, res, () => requireAdmin(req, res, next));
+});
 server.use(router);
 
 // Start Server if run directly

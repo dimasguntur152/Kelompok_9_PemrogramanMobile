@@ -34,6 +34,7 @@ import { ActivityScreen } from './screens/customer/ActivityScreen';
 import { ProfileScreen } from './screens/customer/ProfileScreen';
 import { LocationScreen } from './screens/customer/LocationScreen';
 import { NotificationScreen } from './screens/customer/NotificationScreen';
+import { AdminDashboardScreen } from './screens/admin/AdminDashboardScreen';
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from './theme/colors';
@@ -163,6 +164,13 @@ const getScreenConfig = (currentScreen, activeOrderNumber) => {
         showBottomTab: true,
         Component: NotificationScreen,
       };
+    case 'admin_dashboard':
+      return {
+        title: 'Panel Admin',
+        showHeader: false,
+        showBottomTab: false,
+        Component: AdminDashboardScreen,
+      };
     default:
       return {
         title: 'Tong Djajakarta',
@@ -180,6 +188,7 @@ export const AppRoot = () => {
     activeTab,
     activeOrder,
     authState,
+    currentUser,
     latestInAppNotification,
     dismissInAppNotification,
     handleNotificationNavigation,
@@ -254,7 +263,7 @@ export const AppRoot = () => {
   } = screenConfig;
 
   return (
-    <ResponsiveWrapper>
+    <ResponsiveWrapper isAdmin={currentUser?.role === 'admin'}>
       <SafeAreaView style={styles.safeArea}>
         <StatusBar
           barStyle={Platform.OS === 'ios' ? 'dark-content' : 'dark-content'}

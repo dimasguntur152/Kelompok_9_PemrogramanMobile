@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -14,32 +14,52 @@ import { useApp } from '../../context/AppContext';
 import { colors } from '../../theme/colors';
 
 export const OrderChatScreen = () => {
-  const { activeOrder, sendChatMessage } = useApp();
+  const { activeOrder, sendChatMessage, loadOrderMessages } = useApp();
   const [inputText, setInputText] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (!activeOrder?.id) return undefined;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const latestMessages = await loadOrderMessages(activeOrder.id);
+        if (active) {
+          setMessages(latestMessages);
+          setError('');
+        }
+      } catch (loadError) {
+        if (active) setError(loadError.message || 'Percakapan gagal dimuat.');
+      }
+    };
+    refresh();
+    const intervalId = setInterval(refresh, 4000);
+    return () => {
+      active = false;
+      clearInterval(intervalId);
+    };
+  }, [activeOrder?.id, loadOrderMessages]);
 
   if (!activeOrder) {
     return null;
   }
 
-  const messages = activeOrder.chatMessages || [
-    {
-      id: 'default_1',
-      sender: 'customer',
-      text: 'Halo kak, pesanan saya sedang diantar ke GKB 2 lantai 5.',
-      time: '10:20',
-    },
-    {
-      id: 'default_2',
-      sender: 'seller',
-      text: 'Baik kak, pesanan sedang kami antar.',
-      time: '10:22',
-    },
-  ];
-
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!inputText.trim()) return;
-    sendChatMessage(activeOrder.id, inputText);
-    setInputText('');
+    setSending(true);
+    try {
+      await sendChatMessage(activeOrder.id, inputText);
+      const latestMessages = await loadOrderMessages(activeOrder.id);
+      setMessages(latestMessages);
+      setInputText('');
+      setError('');
+    } catch (sendError) {
+      setError(sendError.message || 'Pesan gagal dikirim.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -125,6 +145,10 @@ export const OrderChatScreen = () => {
             </View>
           );
         })}
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+        {messages.length === 0 && !error ? (
+          <Text style={styles.emptyMessages}>Belum ada pesan. Sampaikan kebutuhan pengantaranmu.</Text>
+        ) : null}
       </ScrollView>
 
       {/* Input Bar */}
@@ -144,7 +168,7 @@ export const OrderChatScreen = () => {
             !inputText.trim() && styles.sendBtnDisabled,
           ]}
           onPress={handleSend}
-          disabled={!inputText.trim()}
+          disabled={!inputText.trim() || sending}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel="Kirim pesan"
@@ -164,6 +188,18 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  errorText: {
+    color: colors.primary,
+    textAlign: 'center',
+    fontSize: 12,
+    marginVertical: 10,
+  },
+  emptyMessages: {
+    color: colors.textMuted,
+    textAlign: 'center',
+    fontSize: 12,
+    marginVertical: 16,
   },
   topInfoBar: {
     flexDirection: 'row',

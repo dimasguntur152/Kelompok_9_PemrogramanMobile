@@ -16,6 +16,12 @@ import {
   updateOrderStatusOnServer,
 } from '../services/notificationService';
 import { measureAsync } from '../utils/performanceMonitor';
+import {
+  createCustomerOrder,
+  fetchCustomerOrders,
+  fetchOrderMessages,
+  sendOrderMessage,
+} from '../services/orderService';
 
 const AppContext = createContext();
 
@@ -110,6 +116,20 @@ export const AppProvider = ({ children }) => {
         photo: isSameUser ? previous.photo : null,
       };
     });
+  }, []);
+
+  const loadCustomerOrders = useCallback(async () => {
+    try {
+      const customerOrders = await fetchCustomerOrders();
+      if (!isMountedRef.current) return customerOrders;
+      setOrders(customerOrders);
+      if (customerOrders.length > 0) {
+        setActiveOrderId(customerOrders[0].id);
+      }
+      return customerOrders;
+    } catch (_error) {
+      return null;
+    }
   }, []);
 
   const updateName = useCallback((name) => {
@@ -221,11 +241,16 @@ export const AppProvider = ({ children }) => {
           setAuthState('AUTHENTICATED');
           setCurrentUser(session.user);
           syncUserProfile(session.user);
-          loadProfilePhoto().catch(() => {});
-          registerDevicePushToken(session.user).catch(() => {});
-          setCurrentScreen('beranda');
+          const isAdmin = session.user.role === 'admin';
+          if (!isAdmin) {
+            loadProfilePhoto().catch(() => {});
+            registerDevicePushToken(session.user).catch(() => {});
+            loadCustomerOrders().catch(() => {});
+          }
+          const landingScreen = isAdmin ? 'admin_dashboard' : 'beranda';
+          setCurrentScreen(landingScreen);
           setActiveTab('beranda');
-          setScreenStack(['beranda']);
+          setScreenStack([landingScreen]);
         } else {
           authStateRef.current = 'UNAUTHENTICATED';
           setAuthState('UNAUTHENTICATED');
@@ -248,7 +273,7 @@ export const AppProvider = ({ children }) => {
     return () => {
       isMounted = false;
     };
-  }, [loadProfilePhoto, registerDevicePushToken, syncUserProfile]);
+  }, [loadCustomerOrders, loadProfilePhoto, registerDevicePushToken, syncUserProfile]);
 
   // -----------------------------------------------------------------------
   // PERTEMUAN 6: TASK 1 (API ERROR), TASK 2 (LOADING/RETRY), TASK 3 (OFFLINE)
@@ -317,6 +342,8 @@ export const AppProvider = ({ children }) => {
     }
 
     const currentAuth = authStateRef.current;
+    const isAdmin = currentUserRef.current?.role === 'admin';
+    const adminScreens = ['admin_dashboard'];
 
     // Security Guard: unauthenticated users cannot access main application screens
     if (currentAuth !== 'AUTHENTICATED' && !['login', 'register'].includes(screen)) {
@@ -325,11 +352,25 @@ export const AppProvider = ({ children }) => {
       return;
     }
 
-    // Security Guard: authenticated users should not return to auth screens
-    if (currentAuth === 'AUTHENTICATED' && ['login', 'register'].includes(screen)) {
+    if (screen === 'admin_dashboard' && !isAdmin) {
       setCurrentScreen('beranda');
       setActiveTab('beranda');
       setScreenStack(['beranda']);
+      return;
+    }
+
+    if (isAdmin && !adminScreens.includes(screen) && !['login', 'register'].includes(screen)) {
+      setCurrentScreen('admin_dashboard');
+      setScreenStack(['admin_dashboard']);
+      return;
+    }
+
+    // Security Guard: authenticated users should not return to auth screens
+    if (currentAuth === 'AUTHENTICATED' && ['login', 'register'].includes(screen)) {
+      const landingScreen = isAdmin ? 'admin_dashboard' : 'beranda';
+      setCurrentScreen(landingScreen);
+      setActiveTab('beranda');
+      setScreenStack([landingScreen]);
       return;
     }
 
@@ -458,9 +499,10 @@ export const AppProvider = ({ children }) => {
         setActiveTab(prevScreen);
       }
     } else {
-      setCurrentScreen('beranda');
+      const landingScreen = currentUserRef.current?.role === 'admin' ? 'admin_dashboard' : 'beranda';
+      setCurrentScreen(landingScreen);
       setActiveTab('beranda');
-      setScreenStack(['beranda']);
+      setScreenStack([landingScreen]);
     }
   }, [screenStack]);
 
@@ -469,6 +511,11 @@ export const AppProvider = ({ children }) => {
     if (authStateRef.current !== 'AUTHENTICATED') {
       setCurrentScreen('login');
       setScreenStack(['login']);
+      return;
+    }
+    if (currentUserRef.current?.role === 'admin') {
+      setCurrentScreen('admin_dashboard');
+      setScreenStack(['admin_dashboard']);
       return;
     }
     setActiveTab(tabName);
@@ -487,16 +534,21 @@ export const AppProvider = ({ children }) => {
       setAuthState('AUTHENTICATED');
       setCurrentUser(result.session.user);
       syncUserProfile(result.session.user);
-      loadProfilePhoto().catch(() => {});
-      registerDevicePushToken(result.session.user).catch(() => {});
+      const isAdmin = result.session.user.role === 'admin';
+      if (!isAdmin) {
+        loadProfilePhoto().catch(() => {});
+        registerDevicePushToken(result.session.user).catch(() => {});
+        loadCustomerOrders().catch(() => {});
+      }
       setSessionClearedMessage(null);
-      setCurrentScreen('beranda');
+      const landingScreen = isAdmin ? 'admin_dashboard' : 'beranda';
+      setCurrentScreen(landingScreen);
       setActiveTab('beranda');
-      setScreenStack(['beranda']);
+      setScreenStack([landingScreen]);
       return { success: true };
     }
     return { success: false, error: result.error };
-  }, [loadProfilePhoto, registerDevicePushToken, syncUserProfile]);
+  }, [loadCustomerOrders, loadProfilePhoto, registerDevicePushToken, syncUserProfile]);
 
   const register = useCallback(async (userData) => {
     return await registerUser(userData);
@@ -618,49 +670,22 @@ export const AppProvider = ({ children }) => {
   }, [orders, activeOrderId]);
 
   // Create New Order after payment confirmation
-  const createOrder = useCallback(() => {
-    const newOrderNum = ordersRef.current.length + 1;
-    const formattedId = `TDJ-00${newOrderNum}`;
-    const user = currentUserRef.current;
-    const newOrder = {
-      id: formattedId,
-      orderNumber: `#${formattedId}`,
-      userId: user?.id || null,
-      userEmail: user?.email || null,
-      date: 'Baru saja',
-      status: 'Menunggu',
+  const createOrder = useCallback(async () => {
+    const newOrder = await createCustomerOrder({
       method: deliveryMethod === 'diantar' ? 'Diantar' : 'Ambil di Kedai',
-      location:
-        deliveryMethod === 'diantar'
-          ? deliveryLocation.trim()
-          : 'GKB 2 Basement, Kampus 3 UMM',
+      location: deliveryMethod === 'diantar' ? deliveryLocation.trim() : '',
       deliveryNotes: deliveryNotes.trim(),
-      deliveryFee: currentDeliveryFee,
-      items: [...cartItems],
-      subtotal: cartSubtotal,
-      total: cartGrandTotal,
-      chatMessages: [
-        {
-          id: 'welcome_1',
-          sender: 'seller',
-          text: `Halo Tong Family! Pesanan #${formattedId} telah diterima dan sedang menunggu konfirmasi dapur kami di GKB 2 Basement.`,
-          time: 'Baru saja',
-        },
-      ],
-    };
-
+      items: cartItems.map((item) => ({ id: item.id, quantity: item.quantity })),
+    });
     setOrders((prev) => [newOrder, ...prev]);
-    setActiveOrderId(formattedId);
+    setActiveOrderId(newOrder.id);
     clearCart();
     return newOrder;
   }, [
     deliveryMethod,
     deliveryLocation,
     deliveryNotes,
-    currentDeliveryFee,
     cartItems,
-    cartSubtotal,
-    cartGrandTotal,
     clearCart,
   ]);
 
@@ -732,20 +757,17 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   // Chat message sending
-  const sendChatMessage = useCallback((orderId, messageText) => {
-    if (!messageText || !messageText.trim()) return;
-    const now = new Date();
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(
-      now.getMinutes()
-    ).padStart(2, '0')}`;
+  const loadOrderMessages = useCallback(async (orderId) => {
+    const messages = await fetchOrderMessages(orderId);
+    setOrders((prev) => prev.map((order) =>
+      order.id === orderId ? { ...order, chatMessages: messages } : order
+    ));
+    return messages;
+  }, []);
 
-    const newMsg = {
-      id: 'msg_' + Date.now(),
-      sender: 'customer',
-      text: messageText.trim(),
-      time: timeStr,
-    };
-
+  const sendChatMessage = useCallback(async (orderId, messageText) => {
+    if (!messageText || !messageText.trim()) return null;
+    const newMsg = await sendOrderMessage(orderId, messageText.trim());
     setOrders((prev) =>
       prev.map((ord) => {
         if (ord.id === orderId) {
@@ -757,6 +779,7 @@ export const AppProvider = ({ children }) => {
         return ord;
       })
     );
+    return newMsg;
   }, []);
 
   const contextValue = useMemo(
@@ -795,6 +818,7 @@ export const AppProvider = ({ children }) => {
       advanceOrderStatus,
       setOrderStatusDirect,
       sendChatMessage,
+      loadOrderMessages,
       selectedCategory,
       setSelectedCategory,
       // Auth & Security state & methods
@@ -848,6 +872,7 @@ export const AppProvider = ({ children }) => {
       advanceOrderStatus,
       setOrderStatusDirect,
       sendChatMessage,
+      loadOrderMessages,
       selectedCategory,
       authState,
       currentUser,

@@ -333,6 +333,14 @@
   ],
   "users": [
     {
+      "id": "admin-001",
+      "name": "Administrator Kedai",
+      "email": "admin@gmail.com",
+      "role": "admin",
+      "passwordHash": "$2b$10$UnCUbv4/P71kzScBellAY.DjA1ngwiwrygtaam9EDjz.NvanHtuQO",
+      "createdAt": "2026-12-18T00:00:00.000Z"
+    },
+    {
       "id": 1,
       "name": "Naufal Atha",
       "email": "civitas@umm.ac.id",
@@ -511,6 +519,50 @@
   ],
   "orders": [
     {
+      "id": "TDJ-006",
+      "orderNumber": "#TDJ-006",
+      "userId": 1796042639051,
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "paymentStatus": "Menunggu konfirmasi",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "1",
+          "name": "Americano",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        }
+      ],
+      "subtotal": 13000,
+      "total": 13000,
+      "chatMessages": [
+        {
+          "id": "msg_1797593971499_b06263",
+          "sender": "customer",
+          "text": "halo kak",
+          "time": "18:39",
+          "createdAt": "2026-12-18T11:39:31.499Z"
+        },
+        {
+          "id": "msg_1797594030869_8fc6c7",
+          "sender": "seller",
+          "text": "halooo jugaaa",
+          "time": "18:40",
+          "createdAt": "2026-12-18T11:40:30.869Z"
+        }
+      ],
+      "createdAt": "2026-12-18T11:39:08.392Z",
+      "updatedAt": "2026-12-18T11:41:07.768Z",
+      "completionNotified": true
+    },
+    {
       "id": "TDJ-002",
       "orderNumber": "#TDJ-002",
       "date": "Kemarin, 13:40 WIB",
@@ -549,6 +601,13 @@
           "sender": "customer",
           "text": "Siap kak, saya meluncur ke basement.",
           "time": "13:52"
+        },
+        {
+          "id": "msg_1797593833830_06ece4",
+          "sender": "seller",
+          "text": "oukiii",
+          "time": "18:37",
+          "createdAt": "2026-12-18T11:37:13.830Z"
         }
       ],
       "userId": 1796042639051,
@@ -716,6 +775,27 @@
     }
   ],
   "notifications": [
+    {
+      "id": 1797594078160,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-006 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-006",
+        "orderNumber": "#TDJ-006"
+      },
+      "orderId": "TDJ-006",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "failed",
+      "expoResult": {
+        "success": false,
+        "error": "Gagal menghubungi Expo Push Service: fetch failed"
+      },
+      "createdAt": "2026-12-18T11:41:18.160Z"
+    },
     {
       "id": 1797312969604,
       "title": "Pesanan Selesai! 🎉",
