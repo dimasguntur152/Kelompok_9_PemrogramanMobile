@@ -1,4 +1,4 @@
-import React, { memo, useCallback } from 'react';
+import React, { memo } from 'react';
 import {
   View,
   Text,
@@ -17,12 +17,7 @@ const HeaderComponent = ({
   isHomeHeader = false,
   rightAction,
   goBack,
-  navigateTo,
 }) => {
-  const handleOpenLocation = useCallback(() => {
-    if (navigateTo) navigateTo('lokasi_kedai');
-  }, [navigateTo]);
-
   if (isHomeHeader) {
     return (
       <View style={styles.homeHeader}>
@@ -33,45 +28,16 @@ const HeaderComponent = ({
             resizeMode="contain"
             accessibilityLabel="Logo Kedai Tong Djajakarta"
           />
-          <TouchableOpacity
-            style={styles.homeTitleContainer}
-            onPress={handleOpenLocation}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Buka Peta & Lokasi Kedai"
-          >
+          <View style={styles.homeTitleContainer}>
             <Text style={styles.brandTitleText}>Kedai Tong Djajakarta</Text>
-            <View style={styles.headerLocationRow}>
-              <Ionicons
-                name="location-sharp"
-                size={11}
-                color={colors.primary}
-                style={{ marginRight: 3 }}
-              />
-              <Text style={styles.brandSubtitleText}>
-                Kampus 3 UMM • GKB 2 Basement
-              </Text>
-              <Ionicons
-                name="chevron-forward"
-                size={11}
-                color={colors.primaryLight}
-                style={{ marginLeft: 2 }}
-              />
-            </View>
-          </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.homeRightRow}>
-          <TouchableOpacity
-            style={styles.badgeContainer}
-            onPress={handleOpenLocation}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Buka Lokasi Kedai"
-          >
+          <View style={styles.badgeContainer}>
             <View style={styles.badgeDot} />
             <Text style={styles.badgeText}>Kedai Buka</Text>
-          </TouchableOpacity>
+          </View>
         </View>
       </View>
     );
@@ -150,17 +116,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.primary,
     letterSpacing: -0.2,
-  },
-  brandSubtitleText: {
-    fontSize: 11,
-    fontWeight: '500',
-    color: colors.textMuted,
-    marginTop: 1,
-  },
-  headerLocationRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 1,
   },
   homeRightRow: {
     flexDirection: 'row',

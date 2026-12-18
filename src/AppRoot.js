@@ -167,11 +167,11 @@ const getScreenConfig = (currentScreen, activeOrderNumber) => {
       };
     case 'lokasi_kedai':
       return {
-        title: 'Lokasi Kedai',
-        subtitle: 'GPS, Peta & Geofencing Outlet',
+        title: 'Peta Lokasi Kedai',
+        subtitle: '',
         showBack: true,
         showHeader: true,
-        showBottomTab: true,
+        showBottomTab: false,
         Component: LocationScreen,
       };
     case 'notifikasi':

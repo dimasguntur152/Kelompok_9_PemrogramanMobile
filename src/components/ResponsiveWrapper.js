@@ -47,9 +47,6 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
               />
               <Text style={styles.barBrandText}>Kedai Tong Djajakarta</Text>
             </View>
-            <Text style={styles.barCampusText}>
-              GKB 2 Basement • Kampus 3 UMM
-            </Text>
           </View>
 
           {/* Viewport Presets */}
@@ -229,11 +226,6 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 12,
     fontWeight: '800',
-  },
-  barCampusText: {
-    color: '#A8A29E',
-    fontSize: 11,
-    fontWeight: '600',
   },
   presetGroup: {
     flexDirection: 'row',

@@ -156,16 +156,16 @@ async function runLbsTestSuite() {
   testAssert(
     locationScreenCode.includes('Latitude') &&
     locationScreenCode.includes('Longitude') &&
-    locationScreenCode.includes('Accuracy'),
+    locationScreenCode.includes('Akurasi'),
     'TASK 01.3: Menampilkan informasi Latitude, Longitude, dan Accuracy (± m)',
-    'Ditampilkan dalam kartu Lokasi Saat Ini'
+    'Koordinat customer dan akurasi ditampilkan pada panel peta'
   );
 
   testAssert(
-    locationScreenCode.includes('Ambil Lokasi') &&
-    locationScreenCode.includes('handleFetchLocation'),
-    'TASK 01.4: Tombol "Ambil Lokasi" untuk memperbarui koordinat GPS secara on-demand',
-    'Dilengkapi state loading indicator dan feedback hasil'
+    locationScreenCode.includes('Coba Baca Lokasi Lagi') &&
+    locationScreenCode.includes('fetchLocation'),
+    'TASK 01.4: Lokasi dibaca otomatis dan dapat diperbarui customer',
+    'Dilengkapi loading indicator, retry, dan penanganan error'
   );
 
   // -------------------------------------------------------------
@@ -205,6 +205,15 @@ async function runLbsTestSuite() {
     'Mengatur camera position kembali ke posisi pengguna saat ditekan'
   );
 
+  testAssert(
+    mapViewCode.includes('style={styles.webIframe}') &&
+    mapViewCode.includes("pointerEvents: 'none'") &&
+    mapViewCode.includes('onWheel={handleWebWheel}') &&
+    mapViewCode.includes('onTouchMove={handleWebTouchMove}'),
+    'TASK 02.5: Peta web mendukung zoom gesture dengan marker sinkron',
+    'Wheel dan pinch memperbarui peta dan marker pada koordinat yang sama'
+  );
+
   // -------------------------------------------------------------
   // 5. TASK 03: LOCATION INTELLIGENCE (REVERSE GEOCODING & GEOFENCING)
   // -------------------------------------------------------------
@@ -217,29 +226,20 @@ async function runLbsTestSuite() {
   );
 
   testAssert(
-    locationScreenCode.includes('Alamat Saat Ini') &&
-    locationScreenCode.includes('handleReverseGeocode'),
-    'TASK 03.2: Menampilkan alamat hasil reverse geocoding pada halaman Lokasi',
-    'Dilengkapi loading indicator dan penanganan error jika geocoding gagal'
-  );
-
-  const locationConfigPath = path.resolve(__dirname, '../src/config/locationConfig.js');
-  const locationConfigCode = fs.readFileSync(locationConfigPath, 'utf8');
-
-  testAssert(
-    (locationScreenCode.includes('welcomeMessage') || locationScreenCode.includes('Selamat datang')) &&
-    locationScreenCode.includes('evaluateGeofenceStatus') &&
-    locationConfigCode.includes('Selamat datang di area Kedai Tong Djajakarta!'),
-    'TASK 03.3: Geofence Event terdeteksi dan menampilkan notifikasi selamat datang',
-    'Notifikasi muncul saat pengguna memasuki radius 100m outlet kedai'
+    locationScreenCode.includes('Lokasi Customer') &&
+    locationScreenCode.includes('Kedai Tong Djajakarta') &&
+    locationScreenCode.includes('KEDAI_OUTLET_LOCATION.latitude') &&
+    locationScreenCode.includes('KEDAI_OUTLET_LOCATION.longitude'),
+    'TASK 03.2: Panel lokasi menampilkan customer dan titik outlet',
+    'Masing-masing marker dilengkapi informasi koordinat'
   );
 
   testAssert(
-    locationScreenCode.includes('Status Geofencing Outlet') &&
-    locationScreenCode.includes('Di Dalam Area') &&
-    locationScreenCode.includes('Di Luar Area'),
-    'TASK 03.4: Menampilkan visual status di dalam vs di luar area outlet beserta jarak',
-    'Memperbarui status secara reaktif berdasarkan pergerakan koordinat'
+    locationScreenCode.includes('showGeofence={false}') &&
+    !locationScreenCode.includes('Alamat Saat Ini') &&
+    !locationScreenCode.includes('Status Geofencing Outlet'),
+    'TASK 03.3: Halaman lokasi berfokus pada peta dan dua titik',
+    'Panel reverse geocoding dan simulasi geofence tidak memenuhi layar'
   );
 
   // -------------------------------------------------------------
@@ -256,9 +256,10 @@ async function runLbsTestSuite() {
   );
 
   testAssert(
-    locationScreenCode.includes('watcherRef.current.remove()'),
-    'OPTIMIZATION 2: Listener location watcher dibersihkan secara bersih saat unmount',
-    'Mencegah memory leak dan pelacakan GPS di background tanpa izin'
+    locationScreenCode.includes('isMountedRef.current = false') &&
+    locationScreenCode.includes('fetchLocation();'),
+    'OPTIMIZATION 2: Pembacaan lokasi berhenti memperbarui state setelah screen unmount',
+    'Mencegah state update ketika hasil GPS terlambat kembali'
   );
 
   // -------------------------------------------------------------
@@ -275,13 +276,32 @@ async function runLbsTestSuite() {
     'Dapat diakses melalui navigasi aplikasi'
   );
 
+  const locationRoute = appRootCode.match(/case 'lokasi_kedai':([\s\S]*?)case 'notifikasi':/);
+  testAssert(
+    Boolean(locationRoute && locationRoute[1].includes('showBottomTab: false')),
+    'NAVIGASI 2: Halaman peta dibuka penuh dari Profil',
+    'Navigasi bawah disembunyikan agar area peta tidak terpotong'
+  );
+
   const homeScreenPath = path.resolve(__dirname, '../src/screens/customer/HomeScreen.js');
   const homeScreenCode = fs.readFileSync(homeScreenPath, 'utf8');
+  const headerPath = path.resolve(__dirname, '../src/components/Header.js');
+  const headerCode = fs.readFileSync(headerPath, 'utf8');
 
   testAssert(
-    homeScreenCode.includes('lokasi_kedai'),
-    'NAVIGASI 2: Akses cepat ke Lokasi Kedai tersedia di Beranda',
-    'Tersedia tombol pintas ke Lokasi Kedai & Geofencing'
+    !homeScreenCode.includes('lokasi_kedai') && !headerCode.includes('lokasi_kedai'),
+    'NAVIGASI 3: Informasi lokasi tidak ditampilkan di Beranda',
+    'Akses lokasi dipindahkan dari Beranda sesuai alur baru'
+  );
+
+  const profilePath = path.resolve(__dirname, '../src/screens/customer/ProfileScreen.js');
+  const profileCode = fs.readFileSync(profilePath, 'utf8');
+
+  testAssert(
+    profileCode.includes("navigateTo('lokasi_kedai')") &&
+    profileCode.includes('Peta Kedai & Lokasi Saya'),
+    'NAVIGASI 4: Peta Kedai dan lokasi customer dapat dibuka dari Profil',
+    'Profil menjadi akses navigasi utama ke halaman lokasi'
   );
 
   const newFilesCode = locationServiceCode + locationScreenCode + mapViewCode;

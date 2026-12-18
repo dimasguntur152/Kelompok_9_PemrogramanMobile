@@ -37,8 +37,15 @@ const KedaiMapViewComponent = ({
   isInsideGeofence = false,
   onRecenterUser,
   isLoading = false,
+  containerStyle,
+  controlsMode = 'full',
+  showFloatingInfo = true,
+  showGeofence = true,
 }) => {
   const mapRef = useRef(null);
+  const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
+  const touchDistanceRef = useRef(null);
+  const wheelDeltaRef = useRef(0);
 
   const hasValidCoords =
     typeof userCoords?.latitude === 'number' && typeof userCoords?.longitude === 'number';
@@ -48,15 +55,62 @@ const KedaiMapViewComponent = ({
     latitudeDelta: KEDAI_OUTLET_LOCATION.defaultLatitudeDelta,
     longitudeDelta: KEDAI_OUTLET_LOCATION.defaultLongitudeDelta,
   });
+  const showZoomControls = controlsMode !== 'minimal' || Platform.OS === 'web';
 
   const region = useMemo(() => {
-    const useUserLocation = centerTarget === 'user' || (centerTarget === null && hasValidCoords);
+    if (centerTarget === 'user' && hasValidCoords) {
+      return {
+        latitude: userCoords.latitude,
+        longitude: userCoords.longitude,
+        ...regionDeltas,
+      };
+    }
+    if (centerTarget === 'outlet') {
+      return {
+        latitude: KEDAI_OUTLET_LOCATION.latitude,
+        longitude: KEDAI_OUTLET_LOCATION.longitude,
+        ...regionDeltas,
+      };
+    }
+    if (hasValidCoords) {
+      return {
+        latitude: (userCoords.latitude + KEDAI_OUTLET_LOCATION.latitude) / 2,
+        longitude: (userCoords.longitude + KEDAI_OUTLET_LOCATION.longitude) / 2,
+        latitudeDelta: centerTarget === 'both'
+          ? regionDeltas.latitudeDelta
+          : Math.max(regionDeltas.latitudeDelta, Math.abs(userCoords.latitude - KEDAI_OUTLET_LOCATION.latitude) * 1.8 + 0.004),
+        longitudeDelta: centerTarget === 'both'
+          ? regionDeltas.longitudeDelta
+          : Math.max(regionDeltas.longitudeDelta, Math.abs(userCoords.longitude - KEDAI_OUTLET_LOCATION.longitude) * 1.8 + 0.004),
+      };
+    }
     return {
-      latitude: useUserLocation ? userCoords.latitude : KEDAI_OUTLET_LOCATION.latitude,
-      longitude: useUserLocation ? userCoords.longitude : KEDAI_OUTLET_LOCATION.longitude,
+      latitude: KEDAI_OUTLET_LOCATION.latitude,
+      longitude: KEDAI_OUTLET_LOCATION.longitude,
       ...regionDeltas,
     };
   }, [centerTarget, hasValidCoords, regionDeltas, userCoords]);
+
+  const webRegion = useMemo(() => {
+    if (!mapSize.width || !mapSize.height) return region;
+
+    const latitudeScale = Math.cos((region.latitude * Math.PI) / 180);
+    const viewportAspect = mapSize.width / mapSize.height;
+    const longitudeSpan = region.longitudeDelta * latitudeScale;
+    const regionAspect = longitudeSpan / region.latitudeDelta;
+
+    if (regionAspect > viewportAspect) {
+      return {
+        ...region,
+        latitudeDelta: longitudeSpan / viewportAspect,
+      };
+    }
+
+    return {
+      ...region,
+      longitudeDelta: (region.latitudeDelta * viewportAspect) / latitudeScale,
+    };
+  }, [mapSize, region]);
 
   // Keep the native map camera in sync with the derived region without duplicating prop state.
   useEffect(() => {
@@ -89,24 +143,88 @@ const KedaiMapViewComponent = ({
   // Zoom controls
   const handleZoom = useCallback((zoomIn = true) => {
     const factor = zoomIn ? 0.5 : 2;
+    setCenterTarget((previousTarget) => previousTarget || 'both');
     setRegionDeltas((previousDeltas) => ({
-      ...previousDeltas,
-      latitudeDelta: Math.max(0.001, previousDeltas.latitudeDelta * factor),
-      longitudeDelta: Math.max(0.001, previousDeltas.longitudeDelta * factor),
+      latitudeDelta: Math.min(10, Math.max(0.001, (centerTarget === null && hasValidCoords
+        ? region.latitudeDelta
+        : previousDeltas.latitudeDelta) * factor)),
+      longitudeDelta: Math.min(10, Math.max(0.001, (centerTarget === null && hasValidCoords
+        ? region.longitudeDelta
+        : previousDeltas.longitudeDelta) * factor)),
     }));
+  }, [centerTarget, hasValidCoords, region]);
+
+  const handleWebWheel = useCallback((event) => {
+    const nativeEvent = event.nativeEvent || event;
+    if (typeof nativeEvent.deltaY !== 'number' || nativeEvent.deltaY === 0) return;
+
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    wheelDeltaRef.current += nativeEvent.deltaY;
+    if (Math.abs(wheelDeltaRef.current) < 80) return;
+
+    handleZoom(wheelDeltaRef.current < 0);
+    wheelDeltaRef.current = 0;
+  }, [handleZoom]);
+
+  const handleWebTouchStart = useCallback((event) => {
+    const touches = event.nativeEvent && event.nativeEvent.touches;
+    if (touches && touches.length === 2) {
+      const [first, second] = touches;
+      touchDistanceRef.current = Math.hypot(
+        first.pageX - second.pageX,
+        first.pageY - second.pageY
+      );
+    }
   }, []);
+
+  const handleWebTouchMove = useCallback((event) => {
+    const touches = event.nativeEvent && event.nativeEvent.touches;
+    if (!touches || touches.length !== 2) return;
+
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    const [first, second] = touches;
+    const nextDistance = Math.hypot(
+      first.pageX - second.pageX,
+      first.pageY - second.pageY
+    );
+    const previousDistance = touchDistanceRef.current;
+
+    if (previousDistance !== null && Math.abs(nextDistance - previousDistance) >= 24) {
+      handleZoom(nextDistance > previousDistance);
+      touchDistanceRef.current = nextDistance;
+    }
+  }, [handleZoom]);
+
+  const handleWebTouchEnd = useCallback(() => {
+    touchDistanceRef.current = null;
+  }, []);
+
+  const markerPosition = useCallback((latitude, longitude) => ({
+    left: mapSize.width * ((longitude - (webRegion.longitude - webRegion.longitudeDelta)) / (webRegion.longitudeDelta * 2)) - 12,
+    top: mapSize.height * (((webRegion.latitude + webRegion.latitudeDelta) - latitude) / (webRegion.latitudeDelta * 2)) - 28,
+  }), [mapSize, webRegion]);
 
   // ========================================================
   // RENDER WEB / FALLBACK INTERACTIVE MAP
   // ========================================================
   if (Platform.OS === 'web' || !MapView) {
-    const centerLat = region.latitude;
-    const centerLon = region.longitude;
+    const centerLat = webRegion.latitude;
+    const centerLon = webRegion.longitude;
     // URL peta interaktif OpenStreetMap untuk web
-    const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${centerLon - region.longitudeDelta},${centerLat - region.latitudeDelta},${centerLon + region.longitudeDelta},${centerLat + region.latitudeDelta}&layer=mapnik&marker=${centerLat},${centerLon}`;
+    const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${centerLon - webRegion.longitudeDelta},${centerLat - webRegion.latitudeDelta},${centerLon + webRegion.longitudeDelta},${centerLat + webRegion.latitudeDelta}&layer=mapnik`;
 
     return (
-      <View style={styles.mapContainer}>
+      <View
+        style={[styles.mapContainer, styles.webMapInteraction, containerStyle]}
+        onWheel={handleWebWheel}
+        onTouchStart={handleWebTouchStart}
+        onTouchMove={handleWebTouchMove}
+        onTouchEnd={handleWebTouchEnd}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          setMapSize((previous) => previous.width === width && previous.height === height ? previous : { width, height });
+        }}
+      >
         {isLoading && (
           <View style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color={colors.primary} />
@@ -120,6 +238,23 @@ const KedaiMapViewComponent = ({
           style={styles.webIframe}
           loading="lazy"
         />
+
+        {mapSize.width > 0 && hasValidCoords ? (
+          <View
+            style={[styles.webMapMarker, markerPosition(userCoords.latitude, userCoords.longitude)]}
+            accessibilityLabel="Lokasi customer"
+          >
+            <Ionicons name="person" size={14} color="#2563EB" />
+          </View>
+        ) : null}
+        {mapSize.width > 0 ? (
+          <View
+            style={[styles.webMapMarker, styles.webOutletMarker, markerPosition(KEDAI_OUTLET_LOCATION.latitude, KEDAI_OUTLET_LOCATION.longitude)]}
+            accessibilityLabel="Lokasi Kedai Tong Djajakarta"
+          >
+            <Ionicons name="cafe" size={14} color={colors.primary} />
+          </View>
+        ) : null}
 
         {/* Floating Controls Overlay */}
         <View style={styles.controlsOverlay}>
@@ -143,39 +278,46 @@ const KedaiMapViewComponent = ({
             <Ionicons name="cafe" size={20} color={colors.primary} />
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.controlBtn}
-            onPress={() => handleZoom(true)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Perbesar peta"
-          >
-            <Ionicons name="add" size={20} color={colors.textPrimary} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.controlBtn}
-            onPress={() => handleZoom(false)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Perkecil peta"
-          >
-            <Ionicons name="remove" size={20} color={colors.textPrimary} />
-          </TouchableOpacity>
+          {showZoomControls ? (
+            <>
+              <TouchableOpacity
+                style={styles.controlBtn}
+                onPress={() => handleZoom(true)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Perbesar peta"
+              >
+                <Ionicons name="add" size={20} color={colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.controlBtn}
+                onPress={() => handleZoom(false)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Perkecil peta"
+              >
+                <Ionicons name="remove" size={20} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </>
+          ) : null}
         </View>
 
         {/* Floating Location Card Info */}
-        <View style={styles.floatingInfoCard}>
-          <View style={styles.floatingInfoDot} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.floatingInfoTitle}>
-              {userCoords ? 'Lokasi Saya Terdeteksi' : 'Titik Outlet Kedai Tong'}
-            </Text>
-            <Text style={styles.floatingInfoCoords}>
-              {region.latitude.toFixed(6)}, {region.longitude.toFixed(6)}
-            </Text>
+        {showFloatingInfo ? (
+          <View style={styles.floatingInfoCard}>
+            <View style={styles.floatingInfoDot} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.floatingInfoTitle}>
+                {userCoords ? 'Lokasi Customer' : 'Lokasi Kedai Tong'}
+              </Text>
+              <Text style={styles.floatingInfoCoords}>
+                {userCoords
+                  ? `${userCoords.latitude.toFixed(6)}, ${userCoords.longitude.toFixed(6)}`
+                  : `${KEDAI_OUTLET_LOCATION.latitude.toFixed(6)}, ${KEDAI_OUTLET_LOCATION.longitude.toFixed(6)}`}
+              </Text>
+            </View>
           </View>
-        </View>
+        ) : null}
       </View>
     );
   }
@@ -184,7 +326,7 @@ const KedaiMapViewComponent = ({
   // RENDER NATIVE MAP (iOS & Android via react-native-maps)
   // ========================================================
   return (
-    <View style={styles.mapContainer}>
+    <View style={[styles.mapContainer, containerStyle]}>
       <MapView
         ref={mapRef}
         style={styles.nativeMap}
@@ -214,7 +356,7 @@ const KedaiMapViewComponent = ({
         )}
 
         {/* 2. Geofence Circle Area Outlet (100 Meter) */}
-        {Circle && (
+        {Circle && showGeofence && (
           <Circle
             center={{
               latitude: KEDAI_OUTLET_LOCATION.latitude,
@@ -290,44 +432,51 @@ const KedaiMapViewComponent = ({
           <Ionicons name="cafe" size={20} color={colors.primary} />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.controlBtn}
-          onPress={() => handleZoom(true)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Perbesar peta"
-        >
-          <Ionicons name="add" size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.controlBtn}
-          onPress={() => handleZoom(false)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="Perkecil peta"
-        >
-          <Ionicons name="remove" size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
+        {showZoomControls ? (
+          <>
+            <TouchableOpacity
+              style={styles.controlBtn}
+              onPress={() => handleZoom(true)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Perbesar peta"
+            >
+              <Ionicons name="add" size={20} color={colors.textPrimary} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.controlBtn}
+              onPress={() => handleZoom(false)}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Perkecil peta"
+            >
+              <Ionicons name="remove" size={20} color={colors.textPrimary} />
+            </TouchableOpacity>
+          </>
+        ) : null}
       </View>
 
       {/* Floating Badge Status Lokasi */}
-      <View style={styles.floatingInfoCard}>
-        <View
-          style={[
-            styles.floatingInfoDot,
-            userCoords && { backgroundColor: colors.statusSuccess },
-          ]}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.floatingInfoTitle}>
-            {userCoords ? 'Lokasi Saya (GPS Aktif)' : 'Titik Outlet Kedai Tong'}
-          </Text>
-          <Text style={styles.floatingInfoCoords}>
-            Lat: {region.latitude.toFixed(4)}, Lng: {region.longitude.toFixed(4)}
-          </Text>
+      {showFloatingInfo ? (
+        <View style={styles.floatingInfoCard}>
+          <View
+            style={[
+              styles.floatingInfoDot,
+              userCoords && { backgroundColor: colors.statusSuccess },
+            ]}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.floatingInfoTitle}>
+              {userCoords ? 'Lokasi Customer' : 'Lokasi Kedai Tong'}
+            </Text>
+            <Text style={styles.floatingInfoCoords}>
+              {userCoords
+                ? `Lat: ${userCoords.latitude.toFixed(4)}, Lng: ${userCoords.longitude.toFixed(4)}`
+                : `Lat: ${KEDAI_OUTLET_LOCATION.latitude.toFixed(4)}, Lng: ${KEDAI_OUTLET_LOCATION.longitude.toFixed(4)}`}
+            </Text>
+          </View>
         </View>
-      </View>
+      ) : null}
     </View>
   );
 };
@@ -358,6 +507,25 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
     borderWidth: 0,
+    pointerEvents: 'none',
+  },
+  webMapInteraction: {
+    touchAction: 'none',
+  },
+  webMapMarker: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: '#2563EB',
+    zIndex: 4,
+  },
+  webOutletMarker: {
+    borderColor: colors.primary,
   },
   loadingOverlay: {
     position: 'absolute',

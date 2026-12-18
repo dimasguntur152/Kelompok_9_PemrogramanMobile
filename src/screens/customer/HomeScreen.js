@@ -50,10 +50,6 @@ export const HomeScreen = () => {
     [navigateTo]
   );
 
-  const handleOpenLokasi = useCallback(() => {
-    navigateTo('lokasi_kedai');
-  }, [navigateTo]);
-
   const cardWidth = Math.max(carouselWidth - 32, 280);
   // Rasio gambar 385 x 257 (1.498) agar foto presisi dan tidak terpotong sembarangan
   const bannerHeight = Math.round(cardWidth * (257 / 385));
@@ -230,7 +226,7 @@ export const HomeScreen = () => {
           </Text>
         </View>
 
-        {/* Story Actions & Location Details */}
+        {/* Story Actions */}
         <View style={styles.storyFooterRow}>
           <TouchableOpacity
             style={styles.readMoreBtn}
@@ -247,53 +243,8 @@ export const HomeScreen = () => {
             />
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.storyLocationMini}
-            onPress={handleOpenLokasi}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Buka Peta & Lokasi Kedai"
-          >
-            <Ionicons
-              name="location-sharp"
-              size={14}
-              color={colors.primary}
-              style={{ marginRight: 3 }}
-            />
-            <Text style={styles.storyLocationText}>GKB 2 Basement</Text>
-            <Ionicons
-              name="chevron-forward"
-              size={12}
-              color={colors.primaryLight}
-              style={{ marginLeft: 2 }}
-            />
-          </TouchableOpacity>
         </View>
       </View>
-
-      {/* ================================================== */}
-      {/* 4. LOKASI OUTLET & GEOFENCING QUICK CARD           */}
-      {/* ================================================== */}
-      <TouchableOpacity
-        style={styles.locationBannerCard}
-        onPress={handleOpenLokasi}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel="Buka Peta Lokasi Kedai & Geofencing"
-      >
-        <View style={styles.locationBannerLeft}>
-          <View style={styles.locationBannerIconBox}>
-            <Ionicons name="map" size={22} color={colors.textInverse} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.locationBannerTitle}>Lokasi Kedai & Peta LBS</Text>
-            <Text style={styles.locationBannerSubtitle}>
-              Pantau koordinat GPS, peta outlet GKB 2 & Geofencing
-            </Text>
-          </View>
-        </View>
-        <Ionicons name="arrow-forward-circle" size={24} color={colors.primary} />
-      </TouchableOpacity>
 
       {/* Modal Detail Informasi Cerita Owner */}
       <Modal
@@ -339,26 +290,6 @@ export const HomeScreen = () => {
                 <Text style={styles.p2mwBadgeText}>
                   Usaha Mahasiswa Lolos Pendanaan P2MW UMM
                 </Text>
-              </View>
-
-              <View style={styles.locationModalBox}>
-                <Ionicons
-                  name="location-sharp"
-                  size={18}
-                  color={colors.primary}
-                  style={{ marginRight: 8, marginTop: 1 }}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.locationModalKedai}>
-                    Kedai Tong Djajakarta
-                  </Text>
-                  <Text style={styles.locationModalDetail}>
-                    GKB 2 Basement, Kampus 3 UMM
-                  </Text>
-                  <Text style={styles.locationModalNote}>
-                    Layanan antar khusus area Kampus 3 UMM
-                  </Text>
-                </View>
               </View>
 
               <TouchableOpacity
@@ -607,67 +538,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     marginRight: 4,
   },
-  storyLocationMini: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.background,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  storyLocationText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-
-  // Location Quick Banner Card
-  locationBannerCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    padding: 16,
-    marginHorizontal: 16,
-    marginTop: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    elevation: 2,
-    shadowColor: colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 5,
-  },
-  locationBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-    marginRight: 10,
-  },
-  locationBannerIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  locationBannerTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    letterSpacing: -0.2,
-  },
-  locationBannerSubtitle: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    lineHeight: 16,
-    marginTop: 2,
-  },
-
   // Modal Styles
   modalOverlay: {
     flex: 1,
@@ -741,32 +611,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.primary,
-  },
-  locationModalBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: colors.background,
-    padding: 12,
-    borderRadius: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primary,
-    marginBottom: 16,
-  },
-  locationModalKedai: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  locationModalDetail: {
-    fontSize: 12,
-    color: colors.textSecondary,
-    marginTop: 1,
-  },
-  locationModalNote: {
-    fontSize: 11,
-    color: colors.textMuted,
-    marginTop: 2,
-    fontStyle: 'italic',
   },
   modalCloseActionBtn: {
     backgroundColor: colors.primary,

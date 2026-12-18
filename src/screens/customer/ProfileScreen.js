@@ -303,13 +303,13 @@ export const ProfileScreen = () => {
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
-        {/* 2. Lokasi Kedai & Peta LBS */}
+        {/* 2. Lokasi Kedai */}
         <TouchableOpacity
           style={styles.menuItem}
           onPress={() => navigateTo('lokasi_kedai')}
           activeOpacity={0.7}
           accessibilityRole="button"
-          accessibilityLabel="Lokasi Kedai & Peta LBS"
+          accessibilityLabel="Peta Kedai dan Lokasi Customer"
         >
           <View style={styles.menuLeft}>
             <View style={styles.menuIconBox}>
@@ -319,7 +319,7 @@ export const ProfileScreen = () => {
                 color={colors.primary}
               />
             </View>
-            <Text style={styles.menuTitle}>Lokasi Kedai & Peta LBS</Text>
+            <Text style={styles.menuTitle}>Peta Kedai & Lokasi Saya</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
