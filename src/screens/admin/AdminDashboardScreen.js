@@ -520,9 +520,15 @@ const AdminDashboardScreen = () => {
                       <Text style={styles.chatActionText}>Chat</Text>
                     </TouchableOpacity>
                     {order.status !== 'Selesai' && order.status !== 'Dibatalkan' && order.paymentStatus === 'Lunas' && (
-                      <TouchableOpacity style={styles.nextStatusButton} onPress={() => updateOrder(order, { status: nextOrderStatus(order) })}>
-                        <Text style={styles.nextStatusText}>→ {nextOrderStatus(order)}</Text>
-                      </TouchableOpacity>
+                      <>
+                        <TouchableOpacity style={styles.nextStatusButton} onPress={() => updateOrder(order, { status: nextOrderStatus(order) })}>
+                          <Text style={styles.nextStatusText}>→ {nextOrderStatus(order)}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.completeOrderButton} onPress={() => updateOrder(order, { status: 'Selesai' })} accessibilityRole="button" accessibilityLabel={`Tandai pesanan ${order.orderNumber || order.id} selesai`}>
+                          <Ionicons name="checkmark-done" size={12} color="#FFFFFF" />
+                          <Text style={styles.completeOrderText}>Selesaikan</Text>
+                        </TouchableOpacity>
+                      </>
                     )}
                   </View>
                 </View>
@@ -871,6 +877,8 @@ const styles = StyleSheet.create({
   approvePaymentText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   nextStatusButton: { paddingHorizontal: 8, paddingVertical: 5, backgroundColor: '#FFF4D8', borderRadius: 5 },
   nextStatusText: { color: COLORS.amber, fontSize: 8, fontWeight: '800' },
+  completeOrderButton: { minHeight: 27, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, backgroundColor: COLORS.green, borderRadius: 5 },
+  completeOrderText: { color: '#FFFFFF', fontSize: 8, fontWeight: '800' },
   emptyText: { color: COLORS.muted, textAlign: 'center', fontSize: 11, padding: 24 },
   loadingBox: { minHeight: 130, alignItems: 'center', justifyContent: 'center', gap: 8 },
   errorText: { color: COLORS.red, fontSize: 10, marginVertical: 8 },

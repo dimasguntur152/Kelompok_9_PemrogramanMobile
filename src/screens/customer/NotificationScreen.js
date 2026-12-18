@@ -42,11 +42,11 @@ const NOTIFICATION_TEMPLATES = [
   {
     id: 'delivery_track',
     icon: 'bicycle',
-    badge: 'Lacak Pesanan',
+    badge: 'Detail Pesanan',
     title: 'Pesanan Sedang Diantar ke Kelas 🛵',
     body: 'Barista sedang mengantarkan pesanan Anda ke lokasi pengantaran.',
-    screen: 'order_track',
-    payload: { screen: 'order_track', orderId: 'TDJ-001' },
+    screen: 'order_detail',
+    payload: { screen: 'order_detail', orderId: 'TDJ-001' },
   },
   {
     id: 'lbs_outlet',

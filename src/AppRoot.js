@@ -28,7 +28,6 @@ import { PaymentScreen } from './screens/customer/PaymentScreen';
 import { PaymentWaitingScreen } from './screens/customer/PaymentWaitingScreen';
 import { OrderSuccessScreen } from './screens/customer/OrderSuccessScreen';
 import { OrderDetailScreen } from './screens/customer/OrderDetailScreen';
-import { OrderTrackScreen } from './screens/customer/OrderTrackScreen';
 import { OrderChatScreen } from './screens/customer/OrderChatScreen';
 import { OrderFinishedScreen } from './screens/customer/OrderFinishedScreen';
 import { ActivityScreen } from './screens/customer/ActivityScreen';
@@ -139,15 +138,6 @@ const getScreenConfig = (currentScreen, activeOrderNumber) => {
         showBottomTab: false,
         Component: OrderDetailScreen,
       };
-    case 'order_track':
-      return {
-        title: 'Lacak Pesanan',
-        subtitle: activeOrderNumber || '#TDJ-001',
-        showBack: true,
-        showHeader: true,
-        showBottomTab: false,
-        Component: OrderTrackScreen,
-      };
     case 'order_chat':
       return {
         title: `Chat Pesanan ${activeOrderNumber || '#TDJ-001'}`,
@@ -211,6 +201,7 @@ export const AppRoot = () => {
     latestInAppNotification,
     dismissInAppNotification,
     handleNotificationNavigation,
+    refreshCustomerOrders,
     goBack,
     navigateTo,
     switchTab,
@@ -219,6 +210,39 @@ export const AppRoot = () => {
   useEffect(() => {
     markScreenTransition(currentScreen);
   }, [currentScreen]);
+
+  useEffect(() => {
+    if (
+      currentUser?.role === 'admin' ||
+      !['order_detail', 'order_chat'].includes(currentScreen) ||
+      !activeOrder?.id
+    ) return undefined;
+
+    let active = true;
+    let isChecking = false;
+    const checkOrderStatus = async () => {
+      if (isChecking) return;
+      isChecking = true;
+      try {
+        const latestOrders = await refreshCustomerOrders();
+        const latestOrder = latestOrders?.find((order) => order.id === activeOrder.id);
+        if (active && latestOrder?.status === 'Selesai') {
+          navigateTo('order_finished');
+        }
+      } catch (_error) {
+        // Keep the current screen available when status refresh is temporarily offline.
+      } finally {
+        isChecking = false;
+      }
+    };
+
+    checkOrderStatus();
+    const intervalId = setInterval(checkOrderStatus, 4000);
+    return () => {
+      active = false;
+      clearInterval(intervalId);
+    };
+  }, [activeOrder?.id, currentScreen, currentUser?.role, navigateTo, refreshCustomerOrders]);
 
   const activeOrderNumber = activeOrder?.orderNumber;
   const screenConfig = useMemo(

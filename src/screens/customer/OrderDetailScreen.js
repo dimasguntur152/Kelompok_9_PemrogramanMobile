@@ -180,13 +180,13 @@ export const OrderDetailScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Strictly ONLY Button: Lacak Pesanan (NO CHAT BUTTON HERE!) */}
+      {/* Keep payment recovery available; paid orders continue through chat. */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.trackBtn}
           onPress={() => {
             if (activeOrder.paymentStatus === 'Lunas') {
-              navigateTo('order_track');
+              navigateTo('order_chat');
             } else if (activeOrder.paymentStatus === 'Ditolak') {
               navigateTo('payment_retry', { orderId: activeOrder.id });
             } else {
@@ -195,17 +195,17 @@ export const OrderDetailScreen = () => {
           }}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Lacak Pesanan"
+          accessibilityLabel={activeOrder.paymentStatus === 'Lunas' ? 'Chat dengan Penjual' : 'Status pembayaran pesanan'}
         >
           <Ionicons
-            name={activeOrder.paymentStatus === 'Lunas' ? 'navigate-circle-outline' : 'time-outline'}
+            name={activeOrder.paymentStatus === 'Lunas' ? 'chatbubble-ellipses-outline' : 'time-outline'}
             size={20}
             color={colors.surface}
             style={{ marginRight: 8 }}
           />
           <Text style={styles.trackBtnText}>
             {activeOrder.paymentStatus === 'Lunas'
-              ? 'Lacak Pesanan'
+              ? 'Chat dengan Penjual'
               : activeOrder.paymentStatus === 'Ditolak'
                 ? 'Kirim Ulang Bukti'
                 : 'Menunggu Konfirmasi'}
