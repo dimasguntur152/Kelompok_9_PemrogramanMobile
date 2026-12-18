@@ -245,7 +245,7 @@
       "name": "Mineral Kecil",
       "description": "Air mineral kemasan kecil 330ml untuk menemani makan atau minum obat.",
       "price": 2000,
-      "image": "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400&q=80",
+      "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1797417316/Mineral_Kecil.jpg",
       "category": "Non-Kopi",
       "label": null,
       "status": "active"
@@ -255,28 +255,8 @@
       "name": "Mineral Sedang",
       "description": "Air mineral kemasan sedang 600ml, pilihan ideal untuk menjaga hidrasi sepanjang hari di kampus.",
       "price": 3000,
-      "image": "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?w=400&q=80",
+      "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1797417521/Mineral_Sedang.jpg",
       "category": "Non-Kopi",
-      "label": null,
-      "status": "active"
-    },
-    {
-      "id": 27,
-      "name": "Cemilan Kecil (Mie)",
-      "description": "Cemilan mie kering ukuran kecil yang renyah, teman ngemil sambil belajar atau ngobrol.",
-      "price": 2000,
-      "image": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400&q=80",
-      "category": "Makanan",
-      "label": null,
-      "status": "active"
-    },
-    {
-      "id": 28,
-      "name": "Cemilan Sedang",
-      "description": "Cemilan ukuran sedang yang mengenyangkan, cocok untuk mengisi perut di antara waktu makan.",
-      "price": 3000,
-      "image": "https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=400&q=80",
-      "category": "Makanan",
       "label": null,
       "status": "active"
     },
@@ -285,7 +265,7 @@
       "name": "Mie Abang Jago",
       "description": "Mie rebus/goreng spesial yang legendaris dengan bumbu racikan sendiri, lezat dan mengenyangkan.",
       "price": 15000,
-      "image": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400&q=80",
+      "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1797417567/Mie_Abang_Jago.jpg",
       "category": "Makanan",
       "label": null,
       "status": "active"
@@ -295,7 +275,7 @@
       "name": "Mix Platter",
       "description": "Piring campur dengan berbagai pilihan gorengan dan cemilan pilihan, cocok untuk dinikmati bersama.",
       "price": 13000,
-      "image": "https://images.unsplash.com/photo-1541614101331-1a5a3a194e92?w=400&q=80",
+      "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1797417590/Mix_Platter.jpg",
       "category": "Makanan",
       "label": null,
       "status": "active"
@@ -305,7 +285,7 @@
       "name": "Nasi Ayam Merah",
       "description": "Nasi dengan ayam berbumbu merah yang lezat, sajian makan siang atau malam yang mengenyangkan.",
       "price": 15000,
-      "image": "https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400&q=80",
+      "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1797417616/Nasi_Ayam_Merah.jpg",
       "category": "Makanan",
       "label": null,
       "status": "active"
@@ -315,7 +295,7 @@
       "name": "Rokok Surya Ketengan",
       "description": "Rokok Surya dijual per batang, tersedia di kedai untuk memenuhi kebutuhan Tong Family.",
       "price": 3000,
-      "image": "https://images.unsplash.com/photo-1527866959252-de636b9b9a3d?w=400&q=80",
+      "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1797417641/Rokok_Surya_Ketengan.jpg",
       "category": "Lain-lain",
       "label": null,
       "status": "active"
@@ -526,6 +506,47 @@
     }
   ],
   "orders": [
+    {
+      "id": "TDJ-008",
+      "orderNumber": "#TDJ-008",
+      "userId": 1796042639051,
+      "clientRequestId": "order-1797599069131-twgbt4fzy7",
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Menunggu",
+      "paymentStatus": "Lunas",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "1",
+          "name": "Americano",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        }
+      ],
+      "subtotal": 13000,
+      "total": 13000,
+      "paymentProofFile": "e1c9cbfb8a46169e2b87093f55334e00.png",
+      "paymentProofSubmittedAt": "2026-12-18T13:04:29.178Z",
+      "chatMessages": [
+        {
+          "id": "msg_1797599337124_4bf7a2",
+          "sender": "customer",
+          "text": "halo buat less sugae",
+          "time": "20:08",
+          "createdAt": "2026-12-18T13:08:57.124Z"
+        }
+      ],
+      "createdAt": "2026-12-18T13:04:29.178Z",
+      "paymentVerifiedAt": "2026-12-18T13:08:07.774Z",
+      "paymentRejectionReason": null,
+      "updatedAt": "2026-12-18T13:08:07.774Z"
+    },
     {
       "id": "TDJ-007",
       "orderNumber": "#TDJ-007",
@@ -792,7 +813,7 @@
     },
     {
       "id": 1796054901755,
-      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXSZIRJV]",
+      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXT0GNVO]",
       "deviceId": "web-device",
       "platform": "web",
       "deviceName": "Perangkat web",
@@ -800,7 +821,7 @@
       "userEmail": "sumoro@gmail.com",
       "status": "active",
       "createdAt": "2026-11-30T16:08:21.754Z",
-      "updatedAt": "2026-12-18T12:49:02.216Z"
+      "updatedAt": "2026-12-18T13:15:23.849Z"
     },
     {
       "id": 1796055150680,
