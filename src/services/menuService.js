@@ -226,7 +226,7 @@ export const fetchMenus = async (options = {}) => {
   const {
     url = `${currentBaseUrl}/menus`,
     simulateOffline: optionSimulateOffline,
-    timeoutMs = 15000,
+    timeoutMs = 45000,
     demoDelayMs = 0,
   } = options;
 

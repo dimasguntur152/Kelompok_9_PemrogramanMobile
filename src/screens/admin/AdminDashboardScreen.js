@@ -582,7 +582,13 @@ const AdminDashboardScreen = () => {
                   </View>
                 </View>
               ))}
-              {filteredOrders.length === 0 && <Text style={styles.emptyText}>Belum ada pesanan untuk ditampilkan.</Text>}
+              {filteredOrders.length === 0 && (
+                <Text style={styles.emptyText}>
+                  {ordersError
+                    ? 'Pesanan belum dapat dimuat karena gangguan koneksi ke server. Tekan tombol muat ulang.'
+                    : 'Belum ada pesanan untuk ditampilkan.'}
+                </Text>
+              )}
             </View>
           </ScrollView>
         )}

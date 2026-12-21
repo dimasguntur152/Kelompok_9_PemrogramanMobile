@@ -186,16 +186,29 @@ const mapNotification = (row) => ({
 const loadOrderRows = async (rows, connection = dbPool) => {
   if (!rows.length) return [];
   const ids = rows.map((row) => String(row.id));
-  const [[itemRows], [messageRows]] = await Promise.all([
-    connection.query(
+  let itemRows;
+  let messageRows;
+  if (connection === dbPool) {
+    [[itemRows], [messageRows]] = await Promise.all([
+      connection.query(
+        'SELECT * FROM order_items WHERE order_id IN (?) ORDER BY id',
+        [ids]
+      ),
+      connection.query(
+        'SELECT * FROM order_messages WHERE order_id IN (?) ORDER BY created_at, id',
+        [ids]
+      ),
+    ]);
+  } else {
+    [itemRows] = await connection.query(
       'SELECT * FROM order_items WHERE order_id IN (?) ORDER BY id',
       [ids]
-    ),
-    connection.query(
+    );
+    [messageRows] = await connection.query(
       'SELECT * FROM order_messages WHERE order_id IN (?) ORDER BY created_at, id',
       [ids]
-    ),
-  ]);
+    );
+  }
   const itemsByOrder = new Map(ids.map((id) => [id, []]));
   const messagesByOrder = new Map(ids.map((id) => [id, []]));
 
