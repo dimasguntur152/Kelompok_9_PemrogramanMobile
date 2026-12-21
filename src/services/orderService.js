@@ -100,6 +100,7 @@ export const createCustomerOrder = async (order, proofUri) => {
   const response = await authenticatedFetch('/orders', {
     method: 'POST',
     body,
+    timeoutMs: 30000,
   });
   const payload = await readResponse(response, 'Pesanan gagal disimpan. Coba lagi.');
   return payload.data;

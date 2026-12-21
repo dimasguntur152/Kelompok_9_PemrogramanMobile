@@ -97,10 +97,16 @@ const AdminDashboardScreen = () => {
   const [rejectionReason, setRejectionReason] = useState('');
   const [orderDetailsOrder, setOrderDetailsOrder] = useState(null);
   const isFetchingOrdersRef = useRef(false);
+  const isFetchingChatRef = useRef(false);
+  const hasLoadedMenusOnMountRef = useRef(false);
 
   useEffect(() => {
-    loadMenus({ demoDelayMs: 0 });
-  }, [loadMenus]);
+    if (hasLoadedMenusOnMountRef.current) return;
+    hasLoadedMenusOnMountRef.current = true;
+    if (menuData.length === 0) {
+      loadMenus({ demoDelayMs: 0 });
+    }
+  }, [loadMenus, menuData.length]);
 
   useEffect(() => {
     if (activeSection !== 'orders') return undefined;
@@ -122,7 +128,7 @@ const AdminDashboardScreen = () => {
       }
     };
     refresh();
-    const intervalId = setInterval(refresh, 6000);
+    const intervalId = setInterval(refresh, 12000);
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') refresh();
     });
@@ -137,6 +143,8 @@ const AdminDashboardScreen = () => {
     if (!selectedOrder) return undefined;
     let active = true;
     const refresh = async () => {
+      if (isFetchingChatRef.current) return;
+      isFetchingChatRef.current = true;
       try {
         const result = await loadOrderMessages(selectedOrder.id);
         if (active) {
@@ -145,10 +153,12 @@ const AdminDashboardScreen = () => {
         }
       } catch (error) {
         if (active) setChatError(error.message || 'Percakapan gagal dimuat.');
+      } finally {
+        isFetchingChatRef.current = false;
       }
     };
     refresh();
-    const intervalId = setInterval(refresh, 4000);
+    const intervalId = setInterval(refresh, 6000);
     return () => {
       active = false;
       clearInterval(intervalId);

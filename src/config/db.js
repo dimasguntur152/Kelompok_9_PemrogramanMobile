@@ -28,6 +28,7 @@ const buildPoolConfig = () => {
     timezone: 'Z',
     connectTimeout: parseInt(process.env.DB_CONNECT_TIMEOUT_MS || '10000', 10),
     enableKeepAlive: true,
+    keepAliveInitialDelay: 10000,
   };
 
   if (connectionUrl && !process.env.DB_HOST) {

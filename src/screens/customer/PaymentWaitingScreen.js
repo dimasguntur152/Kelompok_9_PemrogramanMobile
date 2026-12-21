@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,11 +17,16 @@ export const PaymentWaitingScreen = () => {
   const { activeOrder, refreshCustomerOrders, navigateTo } = useApp();
   const [refreshError, setRefreshError] = useState('');
   const successHandled = useRef(false);
+  const isRefreshingRef = useRef(false);
 
   useEffect(() => {
-    if (!activeOrder?.id) return undefined;
+    if (!activeOrder?.id || activeOrder.paymentStatus === 'Ditolak' || activeOrder.paymentStatus === 'Lunas') {
+      return undefined;
+    }
     let active = true;
     const refresh = async () => {
+      if (isRefreshingRef.current) return;
+      isRefreshingRef.current = true;
       try {
         const orders = await refreshCustomerOrders();
         if (!active) return;
@@ -32,16 +38,22 @@ export const PaymentWaitingScreen = () => {
         }
       } catch (error) {
         if (active) setRefreshError(error.message || 'Status pembayaran gagal diperbarui.');
+      } finally {
+        isRefreshingRef.current = false;
       }
     };
 
     refresh();
-    const intervalId = setInterval(refresh, 4000);
+    const intervalId = setInterval(refresh, 8000);
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') refresh();
+    });
     return () => {
       active = false;
       clearInterval(intervalId);
+      appStateSub.remove();
     };
-  }, [activeOrder?.id, navigateTo, refreshCustomerOrders]);
+  }, [activeOrder?.id, activeOrder?.paymentStatus, navigateTo, refreshCustomerOrders]);
 
   if (!activeOrder) {
     return (

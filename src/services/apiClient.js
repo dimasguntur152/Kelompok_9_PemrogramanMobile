@@ -1,7 +1,7 @@
 import { getItem } from './secureStoreService';
 import { getBaseUrl, API_BASE_URL } from './menuService';
 
-const DEFAULT_REQUEST_TIMEOUT_MS = 45000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 
 /**
  * Shared Authenticated API Client for Kedai Tong Djajakarta
