@@ -507,6 +507,103 @@
   ],
   "orders": [
     {
+      "id": "TDJ-015",
+      "orderNumber": "#TDJ-015",
+      "userId": 1796042639051,
+      "clientRequestId": "order-1797876051611-e3rwcjfwxq",
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "paymentStatus": "Lunas",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "30",
+          "name": "Mix Platter",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        }
+      ],
+      "subtotal": 13000,
+      "total": 13000,
+      "paymentProofFile": "970080f29bdb705627ab4f18537db9a9.png",
+      "paymentProofSubmittedAt": "2026-12-21T18:00:51.634Z",
+      "chatMessages": [
+        {
+          "id": "msg_1797876073209_2be78f",
+          "sender": "seller",
+          "text": "sebentar yahh kak",
+          "time": "01:01",
+          "createdAt": "2026-12-21T18:01:13.209Z"
+        },
+        {
+          "id": "msg_1797876081214_c13de2",
+          "sender": "customer",
+          "text": "Okee kak",
+          "time": "01:01",
+          "createdAt": "2026-12-21T18:01:21.214Z"
+        }
+      ],
+      "createdAt": "2026-12-21T18:00:51.634Z",
+      "paymentVerifiedAt": "2026-12-21T18:01:02.045Z",
+      "paymentRejectionReason": null,
+      "updatedAt": "2026-12-21T18:01:27.127Z",
+      "completionNotified": true
+    },
+    {
+      "id": "TDJ-014",
+      "orderNumber": "#TDJ-014",
+      "userId": 1796042639051,
+      "clientRequestId": "order-1797875763799-9pqr87gcif",
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "paymentStatus": "Lunas",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "13",
+          "name": "Choco Banana",
+          "price": 15000,
+          "quantity": 1,
+          "subtotal": 15000
+        },
+        {
+          "id": "31",
+          "name": "Nasi Ayam Merah",
+          "price": 15000,
+          "quantity": 1,
+          "subtotal": 15000
+        },
+        {
+          "id": "32",
+          "name": "Rokok Surya Ketengan",
+          "price": 3000,
+          "quantity": 1,
+          "subtotal": 3000
+        }
+      ],
+      "subtotal": 33000,
+      "total": 33000,
+      "paymentProofFile": "52d0c87e89a2514314beb1208b7a588d.heic",
+      "paymentProofSubmittedAt": "2026-12-21T17:56:04.248Z",
+      "chatMessages": [],
+      "createdAt": "2026-12-21T17:56:04.248Z",
+      "paymentVerifiedAt": "2026-12-21T17:56:23.552Z",
+      "paymentRejectionReason": null,
+      "updatedAt": "2026-12-21T17:56:26.773Z",
+      "completionNotified": true
+    },
+    {
       "id": "TDJ-013",
       "orderNumber": "#TDJ-013",
       "userId": 1796042639051,
@@ -514,7 +611,7 @@
       "userEmail": "sumoro@gmail.com",
       "customerName": "sumoro",
       "date": "Baru saja",
-      "status": "Menunggu",
+      "status": "Selesai",
       "paymentStatus": "Lunas",
       "method": "Ambil di Kedai",
       "location": "GKB 2 Basement, Kampus 3 UMM",
@@ -559,7 +656,8 @@
       "createdAt": "2026-12-21T14:22:26.032Z",
       "paymentVerifiedAt": "2026-12-21T14:22:36.131Z",
       "paymentRejectionReason": null,
-      "updatedAt": "2026-12-21T14:22:36.131Z"
+      "updatedAt": "2026-12-21T17:53:28.395Z",
+      "completionNotified": true
     },
     {
       "id": "TDJ-012",
@@ -1041,23 +1139,23 @@
       "deviceId": "22F76",
       "platform": "ios",
       "deviceName": "iPhone",
-      "userId": "admin-001",
-      "userEmail": "admin@gmail.com",
-      "status": "active",
-      "createdAt": "2026-11-30T15:14:06.819Z",
-      "updatedAt": "2026-12-21T14:21:49.342Z"
-    },
-    {
-      "id": 1796054901755,
-      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXXD5H6Q]",
-      "deviceId": "web-device",
-      "platform": "web",
-      "deviceName": "Perangkat web",
       "userId": 1796042639051,
       "userEmail": "sumoro@gmail.com",
       "status": "active",
+      "createdAt": "2026-11-30T15:14:06.819Z",
+      "updatedAt": "2026-12-21T17:55:40.918Z"
+    },
+    {
+      "id": 1796054901755,
+      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXXKTGRW]",
+      "deviceId": "web-device",
+      "platform": "web",
+      "deviceName": "Perangkat web",
+      "userId": "admin-001",
+      "userEmail": "admin@gmail.com",
+      "status": "active",
       "createdAt": "2026-11-30T16:08:21.754Z",
-      "updatedAt": "2026-12-21T14:21:41.678Z"
+      "updatedAt": "2026-12-21T17:56:18.096Z"
     },
     {
       "id": 1796055150680,
@@ -1073,6 +1171,114 @@
     }
   ],
   "notifications": [
+    {
+      "id": 1797876087653,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-015 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-015",
+        "orderNumber": "#TDJ-015"
+      },
+      "orderId": "TDJ-015",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a299c3-fb6f-7628-98a4-451d63ba898d"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a299c3-fb6f-7628-98a4-451d63ba898d"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T18:01:27.653Z"
+    },
+    {
+      "id": 1797875787099,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-014 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-014",
+        "orderNumber": "#TDJ-014"
+      },
+      "orderId": "TDJ-014",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a299bf-657c-770e-b540-1bf681db9872"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a299bf-657c-770e-b540-1bf681db9872"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T17:56:27.099Z"
+    },
+    {
+      "id": 1797875609151,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-013 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-013",
+        "orderNumber": "#TDJ-013"
+      },
+      "orderId": "TDJ-013",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]",
+        "ExponentPushToken[HI5_0tKDBzutae0GXUuCN7]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a299bc-ae48-7558-8014-014352f3881c"
+          },
+          {
+            "status": "ok",
+            "id": "01a299bc-ae48-7558-8014-06d6e7505b3e"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a299bc-ae48-7558-8014-014352f3881c"
+          },
+          {
+            "status": "ok",
+            "id": "01a299bc-ae48-7558-8014-06d6e7505b3e"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T17:53:29.151Z"
+    },
     {
       "id": 1797862339663,
       "title": "Pesanan Selesai! 🎉",

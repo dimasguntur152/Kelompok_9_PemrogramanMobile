@@ -26,6 +26,9 @@ const registerMysqlRoutes = require('./src/backend/mysqlRoutes');
 
 const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || 'kedai_tong_djajakarta_super_secret_jwt_key_2026_umm';
+if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
+  console.warn('[Security WARN] JWT_SECRET belum diatur di environment production!');
+}
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 const DB_FILE = path.join(__dirname, 'db.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
@@ -100,7 +103,8 @@ const DATA_STORE = String(process.env.DATA_STORE || 'json').toLowerCase();
 const USE_MYSQL = DATA_STORE === 'mysql';
 
 const server = jsonServer.create();
-const router = jsonServer.router(DB_FILE);
+server.set('trust proxy', 1);
+const router = !USE_MYSQL && fs.existsSync(DB_FILE) ? jsonServer.router(DB_FILE) : null;
 const mysqlApiRouter = express.Router();
 const middlewares = jsonServer.defaults();
 
@@ -706,9 +710,11 @@ server.post('/api/upload-foto', verifyToken, requireAdmin, handleMenuImageFile, 
     await dbPool.query('UPDATE menus SET image = ? WHERE id = ?', [imageUrl, rows[0].id]);
 
     // GET /menus currently uses json-server, so keep its existing image field in sync.
-    const jsonMenu = router.db.get('menus').find({ name: rows[0].name });
-    if (jsonMenu.value()) {
-      jsonMenu.assign({ image: imageUrl }).write();
+    if (router) {
+      const jsonMenu = router.db.get('menus').find({ name: rows[0].name });
+      if (jsonMenu.value()) {
+        jsonMenu.assign({ image: imageUrl }).write();
+      }
     }
 
     return res.status(200).json({
@@ -1822,7 +1828,7 @@ if (USE_MYSQL) {
     sendExpoPushNotification,
     verifyToken,
   });
-} else {
+} else if (router) {
   server.use(router);
 }
 

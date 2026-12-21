@@ -44,6 +44,25 @@ module.exports = (router, config) => {
     verifyToken,
   } = config;
 
+  router.get(['/health', '/api/health'], async (_req, res) => {
+    try {
+      await dbPool.query('SELECT 1');
+      return res.status(200).json({
+        success: true,
+        status: 'ok',
+        store: 'mysql',
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error('[MySQL] Healthcheck gagal:', error.message);
+      return res.status(503).json({
+        success: false,
+        status: 'error',
+        error: 'Koneksi database MySQL tidak tersedia.',
+      });
+    }
+  });
+
   const saveNotification = async ({
     title,
     body,
@@ -77,11 +96,11 @@ module.exports = (router, config) => {
   const sendAndLogNotification = async (input) => {
     const pushResult = input.tokens.length
       ? await sendExpoPushNotification({
-          tokens: input.tokens,
-          title: input.title,
-          body: input.body,
-          data: input.data || {},
-        })
+        tokens: input.tokens,
+        title: input.title,
+        body: input.body,
+        data: input.data || {},
+      })
       : { success: false, error: 'Tidak ditemukan token perangkat aktif.' };
     const notification = await saveNotification({
       title: input.title,
@@ -96,18 +115,66 @@ module.exports = (router, config) => {
     return { pushResult, notification };
   };
 
-  const getOrderPaymentProofPath = async (orderId) => {
+  let blobTablesReadyPromise = null;
+  const ensureBlobTables = async () => {
+    if (!blobTablesReadyPromise) {
+      blobTablesReadyPromise = (async () => {
+        await dbPool.query(`
+          CREATE TABLE IF NOT EXISTS payment_proofs (
+            file_name VARCHAR(255) NOT NULL,
+            order_id VARCHAR(32) NOT NULL,
+            mime_type VARCHAR(64) NOT NULL,
+            image_data LONGBLOB NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (file_name),
+            KEY idx_payment_proofs_order_id (order_id),
+            CONSTRAINT fk_payment_proofs_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE ON UPDATE CASCADE
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+        await dbPool.query(`
+          CREATE TABLE IF NOT EXISTS menu_images (
+            file_name VARCHAR(255) NOT NULL,
+            mime_type VARCHAR(64) NOT NULL,
+            image_data LONGBLOB NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (file_name)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        `);
+      })().catch((error) => {
+        blobTablesReadyPromise = null;
+        throw error;
+      });
+    }
+    return blobTablesReadyPromise;
+  };
+
+  const getOrderPaymentProof = async (orderId) => {
     const order = await getOrder(orderId);
     if (!order) return { error: 'Pesanan tidak ditemukan.' };
     if (!order.paymentProofFile) return { error: 'Bukti pembayaran belum tersedia.' };
     const fileName = path.basename(order.paymentProofFile);
-    const filePath = path.join(PAYMENT_PROOFS_DIR, fileName);
-    if (fileName !== order.paymentProofFile || !fs.existsSync(filePath)) {
-      return { error: 'File bukti pembayaran tidak ditemukan.' };
+    if (fileName !== order.paymentProofFile) {
+      return { error: 'Format bukti pembayaran tidak valid.' };
     }
     const contentType = PAYMENT_PROOF_MIME_TYPES[path.extname(fileName)];
     if (!contentType) return { error: 'Format bukti pembayaran tidak valid.' };
-    return { filePath, contentType };
+    const filePath = path.join(PAYMENT_PROOFS_DIR, fileName);
+    if (fs.existsSync(filePath)) {
+      return { filePath, contentType };
+    }
+    await ensureBlobTables();
+    const [rows] = await dbPool.query(
+      'SELECT image_data, mime_type FROM payment_proofs WHERE file_name = ? OR order_id = ? LIMIT 1',
+      [fileName, order.id]
+    );
+    if (rows.length && rows[0].image_data) {
+      return {
+        buffer: rows[0].image_data,
+        contentType: rows[0].mime_type || contentType,
+      };
+    }
+    return { error: 'File bukti pembayaran tidak ditemukan.' };
   };
 
   const findOrderId = async (identifier) => {
@@ -226,6 +293,7 @@ module.exports = (router, config) => {
       return res.status(400).json({ success: false, error: 'Item pesanan tidak valid.' });
     }
 
+    await ensureBlobTables();
     const connection = await dbPool.getConnection();
     let proofFilePath = null;
     let lockAcquired = false;
@@ -329,6 +397,14 @@ module.exports = (router, config) => {
         items: validatedItems,
       };
       await insertOrder(connection, newOrder);
+      await connection.query(
+        `INSERT INTO payment_proofs (file_name, order_id, mime_type, image_data)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           order_id = VALUES(order_id), mime_type = VALUES(mime_type),
+           image_data = VALUES(image_data), updated_at = CURRENT_TIMESTAMP`,
+        [proofFileName, id, req.file.mimetype.toLowerCase(), req.file.buffer]
+      );
       await connection.commit();
       orderCommitted = true;
       try {
@@ -802,16 +878,24 @@ module.exports = (router, config) => {
   router.post('/api/upload-foto', verifyToken, requireAdmin, handleMenuImageFile, async (req, res) => {
     const menuName = String(req.body?.menuName || '').trim();
     if (!menuName) {
-      fs.unlink(req.file.path, () => {});
+      fs.unlink(req.file.path, () => { });
       return res.status(400).json({ success: false, message: 'Nama menu wajib diisi.' });
     }
     const imageUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
     try {
+      await ensureBlobTables();
       const [result] = await dbPool.query('UPDATE menus SET image = ? WHERE name = ?', [imageUrl, menuName]);
       if (!result.affectedRows) {
-        fs.unlink(req.file.path, () => {});
+        fs.unlink(req.file.path, () => { });
         return res.status(404).json({ success: false, message: 'Menu tidak ditemukan di database.' });
       }
+      const imageBuffer = fs.readFileSync(req.file.path);
+      await dbPool.query(
+        `INSERT INTO menu_images (file_name, mime_type, image_data)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE mime_type = VALUES(mime_type), image_data = VALUES(image_data)`,
+        [req.file.filename, req.file.mimetype?.toLowerCase() || 'image/jpeg', imageBuffer]
+      );
       return res.status(200).json({
         success: true,
         filename: req.file.filename,
@@ -819,9 +903,32 @@ module.exports = (router, config) => {
         menuName,
       });
     } catch (error) {
-      fs.unlink(req.file.path, () => {});
+      fs.unlink(req.file.path, () => { });
       console.error('[MySQL] Gagal menyimpan gambar menu:', error.message);
       return res.status(500).json({ success: false, message: 'Gagal menyimpan gambar menu.' });
+    }
+  });
+
+  router.get('/uploads/:filename', async (req, res) => {
+    try {
+      const fileName = path.basename(String(req.params.filename || ''));
+      if (!fileName || fileName !== req.params.filename) {
+        return res.status(400).json({ success: false, error: 'Nama file tidak valid.' });
+      }
+      await ensureBlobTables();
+      const [rows] = await dbPool.query(
+        'SELECT image_data, mime_type FROM menu_images WHERE file_name = ? LIMIT 1',
+        [fileName]
+      );
+      if (!rows.length || !rows[0].image_data) {
+        return res.status(404).json({ success: false, error: 'Gambar menu tidak ditemukan.' });
+      }
+      res.setHeader('Content-Type', rows[0].mime_type || 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.status(200).send(rows[0].image_data);
+    } catch (error) {
+      console.error('[MySQL] Gagal memuat gambar menu:', error.message);
+      return res.status(500).json({ success: false, error: 'Gagal memuat gambar menu.' });
     }
   });
 
@@ -860,10 +967,13 @@ module.exports = (router, config) => {
 
   router.get('/api/admin/orders/:id/payment-proof', verifyToken, requireAdmin, async (req, res) => {
     try {
-      const proof = await getOrderPaymentProofPath(req.params.id);
+      const proof = await getOrderPaymentProof(req.params.id);
       if (proof.error) return res.status(404).json({ success: false, error: proof.error });
       res.setHeader('Cache-Control', 'private, no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      if (proof.buffer) {
+        return res.type(proof.contentType).send(proof.buffer);
+      }
       return res.type(proof.contentType).sendFile(proof.filePath);
     } catch (error) {
       console.error('[MySQL] Bukti pembayaran gagal dimuat:', error.message);
@@ -979,6 +1089,7 @@ module.exports = (router, config) => {
   });
 
   router.post('/orders/:id/payment-proof', verifyToken, handlePaymentProofUpload, async (req, res) => {
+    await ensureBlobTables();
     const connection = await dbPool.getConnection();
     let newFilePath = null;
     let oldFileName = null;
@@ -1006,6 +1117,17 @@ module.exports = (router, config) => {
            payment_rejection_reason = NULL, updated_at = ?
          WHERE id = ?`,
         [fileName, now, now, current.id]
+      );
+      if (oldFileName) {
+        await connection.query('DELETE FROM payment_proofs WHERE file_name = ?', [oldFileName]);
+      }
+      await connection.query(
+        `INSERT INTO payment_proofs (file_name, order_id, mime_type, image_data)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           order_id = VALUES(order_id), mime_type = VALUES(mime_type),
+           image_data = VALUES(image_data), updated_at = CURRENT_TIMESTAMP`,
+        [fileName, current.id, req.file.mimetype.toLowerCase(), req.file.buffer]
       );
       await connection.commit();
       const updated = await getOrder(current.id);

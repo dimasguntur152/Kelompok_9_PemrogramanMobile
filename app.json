@@ -10,6 +10,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.kedaitongdjajakarta.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -32,6 +34,7 @@
       [
         "expo-image-picker",
         {
+          "photosPermission": "Izinkan Kedai Tong Djajakarta mengakses galeri untuk mengunggah bukti pembayaran atau gambar menu.",
           "cameraPermission": "Izinkan Kedai Tong Djajakarta mengakses kamera untuk mengambil foto profil."
         }
       ],

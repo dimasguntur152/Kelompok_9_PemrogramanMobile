@@ -38,8 +38,10 @@ import * as Device from 'expo-device';
  * 4. Emulator Android resmi: menggunakan 10.0.2.2 (loopback host).
  * 5. Fallback: http://localhost:4000.
  */
+let warnedMissingProdUrl = false;
+
 export const getBaseUrl = () => {
-  // 1. Variabel Lingkungan (.env dengan prefix EXPO_PUBLIC_)
+  // 1. Variabel Lingkungan (.env / EAS Env dengan prefix EXPO_PUBLIC_)
   const envUrl =
     process.env.EXPO_PUBLIC_API_URL ||
     process.env.EXPO_PUBLIC_API_BASE_URL ||
@@ -47,6 +49,18 @@ export const getBaseUrl = () => {
 
   if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
     return envUrl.trim().replace(/\/+$/, '');
+  }
+
+  // 1b. Fallback konfigurasi extra.apiUrl dari app.json / app.config.js
+  let Constants = null;
+  try {
+    Constants = require('expo-constants').default || require('expo-constants');
+    const extraApiUrl = Constants?.expoConfig?.extra?.apiUrl;
+    if (extraApiUrl && typeof extraApiUrl === 'string' && extraApiUrl.trim().length > 0) {
+      return extraApiUrl.trim().replace(/\/+$/, '');
+    }
+  } catch (_e) {
+    // Abaikan jika tidak tersedia
   }
 
   // 2. Platform Web (browser di laptop/PC)
@@ -63,7 +77,6 @@ export const getBaseUrl = () => {
 
   // 3a. Deteksi dari expo-constants (Expo Go debuggerHost / hostUri)
   try {
-    const Constants = require('expo-constants').default || require('expo-constants');
     const hostUri =
       Constants?.expoConfig?.hostUri ||
       Constants?.manifest2?.extra?.expoGo?.debuggerHost ||
@@ -111,6 +124,12 @@ export const getBaseUrl = () => {
   }
 
   // Fallback standar (iOS simulator / default)
+  if (typeof __DEV__ !== 'undefined' && !__DEV__ && !warnedMissingProdUrl) {
+    warnedMissingProdUrl = true;
+    console.warn(
+      '[API Config] EXPO_PUBLIC_API_URL belum diatur untuk build production; fallback ke http://localhost:4000.'
+    );
+  }
   return 'http://localhost:4000';
 };
 
@@ -207,7 +226,7 @@ export const fetchMenus = async (options = {}) => {
   const {
     url = `${currentBaseUrl}/menus`,
     simulateOffline: optionSimulateOffline,
-    timeoutMs = 8000,
+    timeoutMs = 45000,
     demoDelayMs = 450,
   } = options;
 
