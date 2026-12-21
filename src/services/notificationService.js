@@ -19,7 +19,8 @@ export const DEVICE_REGISTERED_KEY = 'device_registered_status';
 try {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowAlert: true,
+      shouldShowBanner: true,
+      shouldShowList: true,
       shouldPlaySound: true,
       shouldSetBadge: false,
     }),
@@ -182,20 +183,20 @@ export const registerForPushNotifications = async (currentUser = null) => {
       userEmail: currentUser?.email || null,
     };
 
-    let serverResponse = null;
-    try {
-      const res = await authenticatedFetch('/api/notifications/register-device', {
-        method: 'POST',
-        body: JSON.stringify(registrationPayload),
-      });
-
-      if (res.ok) {
-        serverResponse = await res.json();
-        await setItem(DEVICE_REGISTERED_KEY, 'true');
-      }
-    } catch (_networkErr) {
-      // Backend mungkin offline saat pengetesan mandiri
+    const res = await authenticatedFetch('/api/notifications/register-device', {
+      method: 'POST',
+      body: JSON.stringify(registrationPayload),
+    });
+    const serverResponse = await res.json();
+    if (!res.ok || !serverResponse?.success) {
+      return {
+        success: false,
+        pushToken,
+        isSimulated,
+        error: serverResponse?.error || 'Perangkat gagal didaftarkan ke server notifikasi.',
+      };
     }
+    await setItem(DEVICE_REGISTERED_KEY, 'true');
 
     return {
       success: true,

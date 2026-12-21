@@ -3,6 +3,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+process.env.DATA_STORE = 'json';
 const { server } = require('../server');
 
 const httpServer = http.createServer(server);
@@ -18,13 +19,13 @@ const request = async (baseUrl, path, options = {}) => {
   return { response, data };
 };
 
-const createProofForm = (order) => {
+const createProofForm = (order, { mimeType = 'image/png', fileName = 'proof.png', content } = {}) => {
   const form = new FormData();
   form.append('order', JSON.stringify(order));
   form.append(
     'proof',
-    new Blob([Buffer.from('89504e470d0a1a0a00000000', 'hex')], { type: 'image/png' }),
-    'proof.png'
+    new Blob([content || Buffer.from('89504e470d0a1a0a00000000', 'hex')], { type: mimeType }),
+    fileName
   );
   return form;
 };
@@ -32,6 +33,24 @@ const createProofForm = (order) => {
 const runAdminTests = async () => {
   const originalDatabase = fs.readFileSync(databasePath, 'utf8');
   const originalProofFiles = new Set(fs.readdirSync(paymentProofsPath));
+  const originalFetch = global.fetch;
+  const expoPushRequests = [];
+  global.fetch = async (input, options = {}) => {
+    const requestUrl = typeof input === 'string' ? input : input?.url;
+    if (requestUrl === 'https://exp.host/--/api/v2/push/send') {
+      const messages = JSON.parse(options.body);
+      expoPushRequests.push(messages);
+      return {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        json: async () => ({
+          data: messages.map(() => ({ status: 'ok', id: 'mocked-expo-ticket' })),
+        }),
+      };
+    }
+    return originalFetch(input, options);
+  };
   await new Promise((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
   const baseUrl = `http://127.0.0.1:${httpServer.address().port}`;
 
@@ -61,6 +80,28 @@ const runAdminTests = async () => {
       throw new Error('Login customer berubah atau gagal.');
     }
     console.log('[PASS] Login customer tetap berada pada role customer.');
+
+    const adminPushToken = `ExponentPushToken[Admin-${crypto.randomBytes(8).toString('hex')}]`;
+    const customerPushToken = `ExponentPushToken[Customer-${crypto.randomBytes(8).toString('hex')}]`;
+    const registerAdminDevice = await request(baseUrl, '/api/notifications/register-device', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${adminLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ pushToken: adminPushToken, platform: 'ios', deviceName: 'Admin test device' }),
+    });
+    const registerCustomerDevice = await request(baseUrl, '/api/notifications/register-device', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${customerLogin.data.access_token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ pushToken: customerPushToken, platform: 'ios', deviceName: 'Customer test device' }),
+    });
+    if (!registerAdminDevice.response.ok || !registerCustomerDevice.response.ok) {
+      throw new Error('Perangkat uji admin dan customer gagal didaftarkan.');
+    }
 
     const adminOrders = await request(baseUrl, '/api/admin/orders', {
       headers: { Authorization: `Bearer ${adminLogin.data.access_token}` },
@@ -116,6 +157,19 @@ const runAdminTests = async () => {
       throw new Error('Backend menerima pesanan tanpa bukti pembayaran.');
     }
 
+    const unsupportedProof = await request(baseUrl, '/orders', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
+      body: createProofForm({}, { mimeType: 'image/svg+xml', fileName: 'proof.svg' }),
+    });
+    if (
+      unsupportedProof.response.status !== 400 ||
+      !unsupportedProof.data.error?.includes('Format bukti tidak didukung') ||
+      !unsupportedProof.data.error.includes('HEIC/HEIF')
+    ) {
+      throw new Error('Format bukti yang ditolak tidak menampilkan penjelasan dan daftar format yang didukung.');
+    }
+
     const newOrder = await request(baseUrl, '/orders', {
       method: 'POST',
       headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
@@ -123,6 +177,10 @@ const runAdminTests = async () => {
         requestId: 'customer-order-request-001',
         method: 'Ambil di Kedai',
         items: [{ id: '1', quantity: 2 }],
+      }, {
+        mimeType: 'image/gif',
+        fileName: 'proof.gif',
+        content: Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=', 'base64'),
       }),
     });
     if (newOrder.response.status !== 201 || newOrder.data.data.total !== 26000) {
@@ -136,6 +194,39 @@ const runAdminTests = async () => {
     ) {
       throw new Error('Pesanan baru tidak masuk antrean verifikasi dengan bukti pembayaran.');
     }
+    const orderPushMessages = expoPushRequests.flat().filter(
+      (message) => message.data?.orderId === newOrder.data.data.id
+    );
+    const testDatabase = JSON.parse(fs.readFileSync(databasePath, 'utf8'));
+    const adminUsers = (testDatabase.users || []).filter((user) => user.role === 'admin');
+    const adminUserIds = new Set(adminUsers.map((user) => String(user.id)));
+    const adminEmails = new Set(
+      adminUsers.map((user) => String(user.email || '').trim().toLowerCase())
+    );
+    const expectedAdminTokens = new Set(
+      (testDatabase.devices || [])
+        .filter((device) =>
+          device.status === 'active' &&
+          (
+            adminUserIds.has(String(device.userId)) ||
+            adminEmails.has(String(device.userEmail || '').trim().toLowerCase())
+          )
+        )
+        .map((device) => device.pushToken)
+    );
+    if (
+      orderPushMessages.length < 1 ||
+      orderPushMessages.some(
+        (message) =>
+          !expectedAdminTokens.has(message.to) ||
+          message.title !== 'Pesanan Baru Masuk' ||
+          message.to === customerPushToken
+      ) ||
+      !orderPushMessages.some((message) => message.to === adminPushToken)
+    ) {
+      throw new Error('Pesanan baru tidak mengirim push notification hanya ke perangkat admin.');
+    }
+    console.log('[PASS] Pesanan baru mengirim push notification hanya ke perangkat admin.');
     console.log('[PASS] Order baru masuk antrean verifikasi dengan bukti pembayaran.');
 
     const duplicateOrder = await request(baseUrl, '/orders', {
@@ -149,6 +240,11 @@ const runAdminTests = async () => {
     });
     if (duplicateOrder.response.status !== 200 || duplicateOrder.data.data.id !== newOrder.data.data.id) {
       throw new Error('Pengiriman ulang request membuat pesanan duplikat.');
+    }
+    if (
+      expoPushRequests.flat().filter((message) => message.data?.orderId === newOrder.data.data.id).length !== 1
+    ) {
+      throw new Error('Pengiriman ulang pesanan mengirim notifikasi duplikat.');
     }
     console.log('[PASS] Request pesanan yang diulang aman dari order duplikat.');
 
@@ -250,14 +346,23 @@ const runAdminTests = async () => {
     const retryProof = await request(baseUrl, `/orders/${orderId}/payment-proof`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${customerLogin.data.access_token}` },
-      body: createProofForm({}),
+      body: createProofForm({}, {
+        mimeType: 'image/heic',
+        fileName: 'proof.heic',
+        content: Buffer.from([
+          0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63,
+          0x00, 0x00, 0x00, 0x00, 0x6d, 0x69, 0x66, 0x31, 0x68, 0x65, 0x69, 0x63,
+        ]),
+      }),
     });
     if (
       !retryProof.response.ok ||
       retryProof.data.data.paymentStatus !== 'Menunggu konfirmasi' ||
       retryProof.data.data.status !== 'Menunggu Konfirmasi Admin'
     ) {
-      throw new Error('Customer tidak dapat mengirim ulang bukti yang ditolak.');
+      throw new Error(
+        `Customer tidak dapat mengirim ulang bukti yang ditolak (${retryProof.response.status}): ${retryProof.data.error || retryProof.data.message || 'respons tidak valid'}.`
+      );
     }
 
     const customerProofAccess = await fetch(`${baseUrl}/api/admin/orders/${orderId}/payment-proof`, {
@@ -269,7 +374,7 @@ const runAdminTests = async () => {
     const adminProofAccess = await fetch(`${baseUrl}/api/admin/orders/${orderId}/payment-proof`, {
       headers: { Authorization: `Bearer ${adminLogin.data.access_token}` },
     });
-    if (adminProofAccess.status !== 200 || !adminProofAccess.headers.get('content-type')?.includes('image/png')) {
+    if (adminProofAccess.status !== 200 || !adminProofAccess.headers.get('content-type')?.includes('image/heic')) {
       throw new Error('Admin tidak dapat melihat file bukti pembayaran.');
     }
 
@@ -336,6 +441,7 @@ const runAdminTests = async () => {
     console.log('[PASS] Chat customer dan admin tersimpan dalam percakapan yang sama.');
   } finally {
     await new Promise((resolve) => httpServer.close(resolve));
+    global.fetch = originalFetch;
     fs.writeFileSync(databasePath, originalDatabase, 'utf8');
     for (const fileName of fs.readdirSync(paymentProofsPath)) {
       if (!originalProofFiles.has(fileName)) {

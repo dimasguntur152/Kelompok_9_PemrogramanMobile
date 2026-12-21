@@ -72,7 +72,7 @@ Aplikasi ini berfokus **HANYA UNTUK CUSTOMER / PEMBELI** (mahasiswa, dosen, pega
 ## 🔐 Keamanan & Autentikasi (Week 5: Secure API)
 
 Aplikasi Kedai Tong Djajakarta telah mengimplementasikan arsitektur keamanan berbasis token (**Token-Based Authentication**):
-1. **Password Hashing (Server-side)**: Password pengguna diamankan dengan salt rounds 10 menggunakan `bcryptjs`. Tidak ada password dalam bentuk plain text yang disimpan di database `db.json`.
+1. **Password Hashing (Server-side)**: Password pengguna diamankan dengan salt rounds 10 menggunakan `bcryptjs`. Dalam mode utama (`DATA_STORE=mysql`), hash akun disimpan di MySQL pada kolom `users.password_hash`.
 2. **Perlindungan Data Kredensial**: Respons endpoint Register (`POST /register`), Login (`POST /login`), dan Profil (`GET /profile`) tidak pernah menyertakan password atau hash password. UI dan log aplikasi bersih dari ekspos kredensial rahasia.
 3. **JWT Access Token**: Login berhasil menerbitkan JSON Web Token (JWT) yang ditandatangani menggunakan secret key di backend (`JWT_SECRET`).
 4. **Penyimpanan Token Aman**: Access token disimpan di client menggunakan `expo-secure-store` (iOS Keychain / Android Keystore dengan fallback web aman).
@@ -82,27 +82,27 @@ Aplikasi Kedai Tong Djajakarta telah mengimplementasikan arsitektur keamanan ber
 
 ---
 
-## 🛠️ Cara Menjalankan Project
+## 🛠️ Database dan Cara Menjalankan Project
 
-### 1. Menjalankan Backend Server (Port 4000)
-Backend menyediakan REST API menu, registrasi, autentikasi JWT, verifikasi profil, dan pencabutan token.
-```bash
-npm run api
-```
-Server akan berjalan di `http://localhost:4000`.
+Backend memakai MySQL untuk akun, menu, pesanan, item pesanan, chat, perangkat, dan riwayat notifikasi. Tabel foto profil tetap menggunakan `profile_photos`. `db.json` dipertahankan sebagai sumber migrasi/backup dan untuk pengujian mode JSON.
 
-### 2. Menjalankan Frontend Expo
-- **Web Browser**:
-  ```bash
-  npm run web
-  ```
-- **Expo Go (Ponsel Fisik Android / iOS)**:
-  ```bash
-  npm run start
-  ```
-  Pindai kode QR yang muncul di terminal menggunakan aplikasi **Expo Go**.
+1. **Jalankan MySQL** melalui XAMPP dan pastikan database `kedai_tong_djajakarta` serta tabelnya sudah dibuat.
+2. **Atur koneksi lokal** dengan menyalin `.env.example` menjadi `.env`. Sesuaikan `DB_HOST`, `DB_USER`, `DB_PASSWORD`, dan `DB_PORT` jika konfigurasi MySQL berbeda dari XAMPP default. Jangan commit file `.env`.
+3. **Migrasikan data awal satu kali** jika tabel bisnis masih kosong:
+   ```bash
+   npm run db:migrate:dry-run
+   npm run db:migrate
+   ```
+   Migrasi menyalin isi `db.json` dan tidak menghapus file sumber. Jangan jalankan ulang ke tabel yang sudah berisi data.
+4. **Jalankan backend** (Port 4000):
+   ```bash
+   npm run api
+   ```
+5. **Jalankan frontend Expo**:
+   - Web Browser: `npm run web`
+   - Perangkat Android/iOS: `npm run start`
 
-### 3. Menjalankan Pengujian Otomatis (17 Kriteria Wajib)
+### Pengujian Otomatis
 Jalankan seluruh test suite keamanan dan alur aplikasi:
 ```bash
 npm test
@@ -111,4 +111,5 @@ Atau secara spesifik:
 ```bash
 npm run test:security   # Pengujian 17 kriteria keamanan Week 5
 npm run test:flow       # Pengujian 14 skenario alur customer
+npm run test:mysql-api  # Pengujian API terhadap MySQL lokal
 ```

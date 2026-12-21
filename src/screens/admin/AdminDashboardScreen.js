@@ -41,19 +41,11 @@ const EMPTY_FORM = {
   status: 'active',
 };
 
-const nextOrderStatus = (order) => {
-  const flow = order.method === 'Diantar'
-    ? ['Menunggu', 'Diproses', 'Sedang Diantar', 'Selesai']
-    : ['Menunggu', 'Diproses', 'Siap Diambil', 'Selesai'];
-  const index = flow.indexOf(order.status);
-  return flow[Math.min(index + 1, flow.length - 1)];
-};
-
 const AdminDashboardScreen = () => {
   const { width } = useWindowDimensions();
-  const isDesktop = width >= 850;
+  const [containerWidth, setContainerWidth] = useState(width);
+  const isDesktop = containerWidth >= 850;
   const {
-    currentUser,
     menuData,
     menuError,
     loadMenus,
@@ -62,6 +54,8 @@ const AdminDashboardScreen = () => {
     sendChatMessage,
   } = useApp();
   const [activeSection, setActiveSection] = useState('status');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [menuTablePanelWidth, setMenuTablePanelWidth] = useState(0);
   const [orders, setOrders] = useState([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState('');
@@ -84,6 +78,7 @@ const AdminDashboardScreen = () => {
   const [paymentReviewError, setPaymentReviewError] = useState('');
   const [paymentDecisionLoading, setPaymentDecisionLoading] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
+  const [orderDetailsOrder, setOrderDetailsOrder] = useState(null);
 
   useEffect(() => {
     loadMenus({ demoDelayMs: 0 });
@@ -227,6 +222,19 @@ const AdminDashboardScreen = () => {
     }
   };
 
+  const refreshOrdersManually = async () => {
+    setOrdersLoading(true);
+    try {
+      const result = await fetchAdminOrders();
+      setOrders(result);
+      setOrdersError('');
+    } catch (error) {
+      setOrdersError(error.message || 'Daftar pesanan gagal dimuat.');
+    } finally {
+      setOrdersLoading(false);
+    }
+  };
+
   const openPaymentReview = async (order) => {
     setPaymentReviewOrder(order);
     setPaymentProofUri(null);
@@ -291,6 +299,7 @@ const AdminDashboardScreen = () => {
       onPress={() => {
         if (item.id === 'orders') setOrdersLoading(true);
         setActiveSection(item.id);
+        setMobileMenuOpen(false);
       }}
       accessibilityRole="button"
       accessibilityState={{ selected: activeSection === item.id }}
@@ -321,10 +330,6 @@ const AdminDashboardScreen = () => {
             <Text style={styles.panelTitle}>Ketersediaan per kategori</Text>
             <Text style={styles.panelSubtitle}>Ringkasan stok menu yang sedang ditampilkan ke customer.</Text>
           </View>
-          <TouchableOpacity style={styles.outlineButton} onPress={() => setActiveSection('menus')}>
-            <Text style={styles.outlineButtonText}>Kelola menu</Text>
-            <Ionicons name="arrow-forward" size={15} color={COLORS.ink} />
-          </TouchableOpacity>
         </View>
         {Array.from(new Set(menuData.map((menu) => menu.category))).map((category) => {
           const categoryMenus = menuData.filter((menu) => menu.category === category);
@@ -402,7 +407,13 @@ const AdminDashboardScreen = () => {
         </View>
       )}
 
-      <View style={styles.tablePanel}>
+      <View
+        style={styles.tablePanel}
+        onLayout={(event) => {
+          const nextWidth = event.nativeEvent.layout.width;
+          setMenuTablePanelWidth((previousWidth) => previousWidth === nextWidth ? previousWidth : nextWidth);
+        }}
+      >
         <View style={styles.tablePanelHeader}>
           <View>
             <Text style={styles.panelTitle}>Daftar produk</Text>
@@ -411,7 +422,7 @@ const AdminDashboardScreen = () => {
           <SearchField value={menuQuery} onChangeText={setMenuQuery} placeholder="Cari menu" />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator>
-          <View style={styles.menuTable}>
+          <View style={[styles.menuTable, { width: Math.max(menuTablePanelWidth - 2, 760) }]}>
             <View style={styles.tableHeaderRow}>
               <Text style={[styles.tableHeading, styles.menuColumn]}>MENU</Text>
               <Text style={[styles.tableHeading, styles.categoryColumn]}>KATEGORI</Text>
@@ -456,7 +467,7 @@ const AdminDashboardScreen = () => {
           <Text style={styles.pageTitle}>Kelola Pesanan</Text>
           <Text style={styles.pageSubtitle}>Periksa pembayaran, proses pesanan, dan hubungi customer.</Text>
         </View>
-        <TouchableOpacity style={styles.iconButton} onPress={() => fetchAdminOrders().then(setOrders).catch((error) => setOrdersError(error.message))} accessibilityLabel="Muat ulang pesanan">
+        <TouchableOpacity style={styles.iconButton} onPress={refreshOrdersManually} accessibilityLabel="Muat ulang pesanan">
           <Ionicons name="refresh" size={18} color={COLORS.ink} />
         </TouchableOpacity>
       </View>
@@ -494,7 +505,12 @@ const AdminDashboardScreen = () => {
                     <Text style={styles.tableCellStrong} numberOfLines={1}>{order.customerName || order.userEmail || 'Customer'}</Text>
                     <Text style={styles.mutedSmall} numberOfLines={1}>{order.userEmail || ''}</Text>
                   </View>
-                  <Text style={[styles.tableCell, styles.orderItemsColumn]} numberOfLines={2}>{(order.items || []).map((item) => `${item.name} ×${item.quantity}`).join(', ') || 'Tidak ada item'}</Text>
+                  <View style={[styles.orderItemsColumn, styles.orderSummaryCell]}>
+                    <Text style={styles.tableCell} numberOfLines={2}>{(order.items || []).map((item) => `${item.name} ×${item.quantity}`).join(', ') || 'Tidak ada item'}</Text>
+                    <TouchableOpacity onPress={() => setOrderDetailsOrder(order)} accessibilityRole="button" accessibilityLabel={`Lihat detail pesanan ${order.orderNumber || order.id}`}>
+                      <Text style={styles.orderDetailsLink}>Lihat detail</Text>
+                    </TouchableOpacity>
+                  </View>
                   <Text style={[styles.tableCellStrong, styles.orderTotalColumn]}>{formatRupiah(order.total || 0)}</Text>
                   <View style={[styles.paymentProofColumn, styles.statusCell]}>
                     {order.hasPaymentProof ? (
@@ -520,15 +536,10 @@ const AdminDashboardScreen = () => {
                       <Text style={styles.chatActionText}>Chat</Text>
                     </TouchableOpacity>
                     {order.status !== 'Selesai' && order.status !== 'Dibatalkan' && order.paymentStatus === 'Lunas' && (
-                      <>
-                        <TouchableOpacity style={styles.nextStatusButton} onPress={() => updateOrder(order, { status: nextOrderStatus(order) })}>
-                          <Text style={styles.nextStatusText}>→ {nextOrderStatus(order)}</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.completeOrderButton} onPress={() => updateOrder(order, { status: 'Selesai' })} accessibilityRole="button" accessibilityLabel={`Tandai pesanan ${order.orderNumber || order.id} selesai`}>
-                          <Ionicons name="checkmark-done" size={12} color="#FFFFFF" />
-                          <Text style={styles.completeOrderText}>Selesaikan</Text>
-                        </TouchableOpacity>
-                      </>
+                      <TouchableOpacity style={styles.completeOrderButton} onPress={() => updateOrder(order, { status: 'Selesai' })} accessibilityRole="button" accessibilityLabel={`Tandai pesanan ${order.orderNumber || order.id} selesai`}>
+                        <Ionicons name="checkmark-done" size={12} color="#FFFFFF" />
+                        <Text style={styles.completeOrderText}>Selesaikan</Text>
+                      </TouchableOpacity>
                     )}
                   </View>
                 </View>
@@ -544,7 +555,13 @@ const AdminDashboardScreen = () => {
   const activeSectionTitle = SECTIONS.find((item) => item.id === activeSection)?.title || 'Panel Admin';
 
   return (
-    <View style={styles.root}>
+    <View
+      style={styles.root}
+      onLayout={(event) => {
+        const nextWidth = event.nativeEvent.layout.width;
+        setContainerWidth((previousWidth) => previousWidth === nextWidth ? previousWidth : nextWidth);
+      }}
+    >
       {isDesktop && (
         <View style={styles.sidebar}>
           <View style={styles.brandBlock}>
@@ -564,19 +581,32 @@ const AdminDashboardScreen = () => {
         {!isDesktop && (
           <View style={styles.mobileBrand}>
             <Image source={require('../../../assets/logo.png')} style={styles.mobileLogo} resizeMode="contain" />
-            <View style={styles.mobileBrandText}><Text style={styles.brandTitle}>Kedai Tong</Text><Text style={styles.brandCaption}>ADMIN PANEL</Text></View>
+            <View style={styles.mobileBrandText}><Text style={styles.brandTitle}>Kedai Tong Djajakarta</Text><Text style={styles.brandCaption}>ADMIN PANEL</Text></View>
+            <TouchableOpacity
+              style={styles.mobileMenuToggle}
+              onPress={() => setMobileMenuOpen((isOpen) => !isOpen)}
+              accessibilityRole="button"
+              accessibilityLabel={mobileMenuOpen ? 'Tutup navigasi' : 'Buka navigasi'}
+              accessibilityState={{ expanded: mobileMenuOpen }}
+            >
+              <Ionicons name={mobileMenuOpen ? 'close' : 'menu'} size={21} color={COLORS.red} />
+            </TouchableOpacity>
             <TouchableOpacity style={styles.mobileLogout} onPress={logout} accessibilityLabel="Keluar"><Ionicons name="log-out-outline" size={19} color={COLORS.red} /></TouchableOpacity>
           </View>
         )}
-        <View style={styles.topbar}>
-          <View style={styles.topbarTitleWrap}>
-            {!isDesktop && <Text style={styles.eyebrow}>KEDAI TONG DJAJAKARTA</Text>}
-            <Text style={styles.topbarTitle}>{activeSectionTitle}</Text>
+        {isDesktop && (
+          <View style={styles.topbar}>
+            <View style={styles.topbarTitleWrap}>
+              <Text style={styles.topbarTitle}>{activeSectionTitle}</Text>
+            </View>
           </View>
-          <View style={styles.accountPill}><View style={styles.onlineDot} /><Text style={styles.accountText} numberOfLines={1}>{currentUser?.email || 'admin@gmail.com'}</Text></View>
-        </View>
+        )}
 
-        {!isDesktop && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.mobileNavigation}>{SECTIONS.map(renderNavItem)}</ScrollView>}
+        {!isDesktop && mobileMenuOpen && (
+          <View style={styles.mobileNavigation}>
+            {SECTIONS.map(renderNavItem)}
+          </View>
+        )}
 
         <ScrollView style={styles.contentScroll} contentContainerStyle={styles.contentInner} keyboardShouldPersistTaps="handled">
           {activeSection === 'status' && renderStatusPanel()}
@@ -584,6 +614,47 @@ const AdminDashboardScreen = () => {
           {activeSection === 'orders' && renderOrdersPanel()}
         </ScrollView>
       </View>
+
+      <Modal visible={Boolean(orderDetailsOrder)} transparent animationType="slide" onRequestClose={() => setOrderDetailsOrder(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.orderDetailsModal}>
+            <View style={styles.chatHeader}>
+              <View style={styles.chatHeaderCopy}>
+                <Text style={styles.panelTitle}>Detail Pesanan</Text>
+                <Text style={styles.panelSubtitle}>{orderDetailsOrder?.orderNumber || orderDetailsOrder?.id}</Text>
+              </View>
+              <TouchableOpacity style={styles.iconButton} onPress={() => setOrderDetailsOrder(null)} accessibilityLabel="Tutup detail pesanan">
+                <Ionicons name="close" size={19} color={COLORS.muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={styles.orderDetailsContent}>
+              <View style={styles.orderDetailsInfo}>
+                <Text style={styles.tableCellStrong}>{orderDetailsOrder?.customerName || orderDetailsOrder?.userEmail || 'Customer'}</Text>
+                <Text style={styles.mutedSmall}>{orderDetailsOrder?.method || 'Ambil di Kedai'}</Text>
+                {orderDetailsOrder?.method === 'Diantar' && orderDetailsOrder?.location ? (
+                  <Text style={styles.mutedSmall}>Lokasi: {orderDetailsOrder.location}</Text>
+                ) : null}
+                {orderDetailsOrder?.deliveryNotes ? (
+                  <Text style={styles.mutedSmall}>Catatan: {orderDetailsOrder.deliveryNotes}</Text>
+                ) : null}
+              </View>
+              {(orderDetailsOrder?.items || []).map((item, index) => (
+                <View key={`${item.id || item.name}-${index}`} style={styles.orderDetailsItem}>
+                  <View style={styles.orderDetailsItemCopy}>
+                    <Text style={styles.tableCellStrong}>{item.name}</Text>
+                    <Text style={styles.mutedSmall}>{item.quantity} × {formatRupiah(item.price || 0)}</Text>
+                  </View>
+                  <Text style={styles.tableCellStrong}>{formatRupiah(item.subtotal ?? item.price * item.quantity)}</Text>
+                </View>
+              ))}
+              <View style={styles.orderDetailsTotal}>
+                <Text style={styles.tableCellStrong}>Total pesanan</Text>
+                <Text style={styles.tableCellStrong}>{formatRupiah(orderDetailsOrder?.total || 0)}</Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={Boolean(paymentReviewOrder)} transparent animationType="slide" onRequestClose={() => setPaymentReviewOrder(null)}>
         <View style={styles.modalBackdrop}>
@@ -768,10 +839,8 @@ const styles = StyleSheet.create({
   topbar: { height: 62, paddingHorizontal: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.line },
   topbarTitleWrap: { minWidth: 0, flex: 1 },
   topbarTitle: { color: COLORS.ink, fontSize: 16, fontWeight: '800' },
-  accountPill: { maxWidth: 260, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: COLORS.line, borderRadius: 18 },
-  onlineDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.green },
-  accountText: { color: COLORS.muted, fontSize: 10, fontWeight: '600' },
   mobileNavigation: { paddingHorizontal: 12, paddingVertical: 7, gap: 4, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: COLORS.line },
+  mobileMenuToggle: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.line, borderRadius: 7 },
   contentScroll: { flex: 1 },
   contentInner: { paddingHorizontal: 30, paddingTop: 26, paddingBottom: 48, width: '100%', maxWidth: 1120, alignSelf: 'center' },
   pageHeading: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, marginBottom: 18 },
@@ -821,11 +890,11 @@ const styles = StyleSheet.create({
   tablePanelHeader: { minHeight: 67, paddingHorizontal: 15, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   searchField: { width: 230, maxWidth: '50%', minHeight: 35, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 9, borderWidth: 1, borderColor: COLORS.line, borderRadius: 6 },
   searchInput: { flex: 1, minWidth: 0, color: COLORS.ink, fontSize: 10, paddingVertical: 5 },
-  menuTable: { minWidth: 760 },
+  menuTable: { width: '100%', minWidth: 760 },
   tableHeaderRow: { height: 34, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#F8F7F4' },
   tableHeading: { color: COLORS.muted, fontSize: 8, fontWeight: '900' },
   menuTableRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#F1F0EC' },
-  menuColumn: { width: 280 },
+  menuColumn: { flex: 1, minWidth: 280 },
   categoryColumn: { width: 110 },
   priceColumn: { width: 110 },
   statusColumn: { width: 125 },
@@ -849,23 +918,31 @@ const styles = StyleSheet.create({
   actionButtons: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   smallAction: { width: 27, height: 27, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.line, borderRadius: 6 },
   deleteAction: { borderColor: '#F0D5D7' },
-  orderTable: { minWidth: 1280 },
+  orderTable: { width: '100%', minWidth: 920 },
   orderHeaderRow: { height: 38, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: '#F8F7F4' },
   orderRow: { minHeight: 78, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#F1F0EC' },
-  orderNoColumn: { width: 115 },
-  customerColumn: { width: 165, paddingRight: 10 },
-  orderItemsColumn: { width: 205, paddingRight: 12 },
-  orderTotalColumn: { width: 105 },
-  paymentProofColumn: { width: 145, paddingRight: 8 },
-  paymentColumn: { width: 150 },
-  orderStatusColumn: { width: 130 },
-  orderActionsColumn: { width: 190 },
+  orderNoColumn: { width: 80 },
+  customerColumn: { width: 120, paddingRight: 8 },
+  orderItemsColumn: { flex: 1, minWidth: 155, paddingRight: 8 },
+  orderSummaryCell: { justifyContent: 'center', alignItems: 'flex-start', paddingVertical: 8 },
+  orderDetailsLink: { color: COLORS.red, fontSize: 9, fontWeight: '800', marginTop: 4 },
+  orderTotalColumn: { width: 80 },
+  paymentProofColumn: { width: 100, paddingRight: 6 },
+  paymentColumn: { width: 120 },
+  orderStatusColumn: { width: 105 },
+  orderActionsColumn: { width: 140 },
   orderActionStack: { gap: 4, alignItems: 'flex-start', paddingVertical: 5 },
   chatAction: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 5, borderWidth: 1, borderColor: COLORS.line, borderRadius: 5 },
   chatActionText: { color: COLORS.ink, fontSize: 9, fontWeight: '700' },
   reviewButton: { paddingHorizontal: 8, paddingVertical: 6, backgroundColor: '#FFF4D8', borderRadius: 5 },
   reviewButtonText: { color: COLORS.amber, fontSize: 8, fontWeight: '800', textAlign: 'center' },
   paymentReviewModal: { width: '100%', maxWidth: 620, maxHeight: '92%', backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden' },
+  orderDetailsModal: { width: '100%', maxWidth: 520, maxHeight: '88%', backgroundColor: '#FFFFFF', borderRadius: 10, overflow: 'hidden' },
+  orderDetailsContent: { paddingHorizontal: 16, paddingBottom: 16 },
+  orderDetailsInfo: { gap: 4, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: COLORS.line },
+  orderDetailsItem: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderBottomColor: '#F1F0EC' },
+  orderDetailsItemCopy: { flex: 1, gap: 3 },
+  orderDetailsTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 14 },
   paymentReviewContent: { padding: 18 },
   paymentProofImage: { width: '100%', height: 360, marginTop: 12, backgroundColor: COLORS.canvas, borderRadius: 8 },
   proofLoading: { height: 220, alignItems: 'center', justifyContent: 'center', gap: 8 },
@@ -875,8 +952,6 @@ const styles = StyleSheet.create({
   rejectPaymentText: { color: COLORS.red, fontSize: 10, fontWeight: '800' },
   approvePaymentButton: { minHeight: 40, minWidth: 180, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, backgroundColor: COLORS.green, borderRadius: 7 },
   approvePaymentText: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  nextStatusButton: { paddingHorizontal: 8, paddingVertical: 5, backgroundColor: '#FFF4D8', borderRadius: 5 },
-  nextStatusText: { color: COLORS.amber, fontSize: 8, fontWeight: '800' },
   completeOrderButton: { minHeight: 27, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, backgroundColor: COLORS.green, borderRadius: 5 },
   completeOrderText: { color: '#FFFFFF', fontSize: 8, fontWeight: '800' },
   emptyText: { color: COLORS.muted, textAlign: 'center', fontSize: 11, padding: 24 },

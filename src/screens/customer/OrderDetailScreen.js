@@ -24,24 +24,7 @@ export const OrderDetailScreen = () => {
 
   const isDelivery = activeOrder.method === 'Diantar';
 
-  // Badge styles depending on status
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'Menunggu':
-        return { bg: '#FAF0E4', text: '#5A2E1F', border: '#E5D6C5' };
-      case 'Diproses':
-        return { bg: '#F8F3EB', text: '#8B5E3C', border: '#E5D6C5' };
-      case 'Sedang Diantar':
-      case 'Siap Diambil':
-        return { bg: '#FAF0E4', text: '#8B5E3C', border: '#E5D6C5' };
-      case 'Selesai':
-        return { bg: '#E8F5E9', text: '#2E7D32', border: '#C8E6C9' };
-      default:
-        return { bg: '#F8F3EB', text: '#8A776B', border: '#E5D6C5' };
-    }
-  };
-
-  const badge = getStatusBadge(activeOrder.status);
+  const isCompleted = activeOrder.status === 'Selesai';
 
   return (
     <View style={styles.container}>
@@ -58,16 +41,11 @@ export const OrderDetailScreen = () => {
               <Text style={styles.orderNumber}>{activeOrder.orderNumber}</Text>
             </View>
 
-            <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: badge.bg, borderColor: badge.border },
-              ]}
-            >
-              <Text style={[styles.statusText, { color: badge.text }]}>
-                {activeOrder.status}
-              </Text>
-            </View>
+            {isCompleted ? (
+              <View style={[styles.statusBadge, styles.completedStatusBadge]}>
+                <Text style={[styles.statusText, styles.completedStatusText]}>Selesai</Text>
+              </View>
+            ) : null}
           </View>
           {activeOrder.date && (
             <Text style={styles.dateText}>{activeOrder.date}</Text>
@@ -280,10 +258,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 1,
   },
+  completedStatusBadge: { backgroundColor: '#E8F5E9', borderColor: '#C8E6C9' },
   statusText: {
     fontSize: 12,
     fontWeight: '700',
   },
+  completedStatusText: { color: '#2E7D32' },
   dateText: {
     fontSize: 12,
     color: colors.textMuted,

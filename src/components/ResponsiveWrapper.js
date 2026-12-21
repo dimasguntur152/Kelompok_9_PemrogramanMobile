@@ -19,10 +19,6 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
 
   const isWebOrWide = Platform.OS === 'web' && windowWidth > 550;
 
-  if (isAdmin) {
-    return <View style={[styles.outerContainer, styles.adminOuter]}>{children}</View>;
-  }
-
   // Determine frame width
   let frameWidth = '100%';
   if (isWebOrWide) {
@@ -151,7 +147,9 @@ export const ResponsiveWrapper = ({ children, isAdmin = false }) => {
           </View>
 
           <View style={styles.customerOnlyBadge}>
-            <Text style={styles.customerOnlyText}>Mobile Customer Prototype</Text>
+            <Text style={styles.customerOnlyText}>
+              {isAdmin ? 'Admin Responsive Preview' : 'Mobile Customer Prototype'}
+            </Text>
           </View>
         </View>
       )}
@@ -189,11 +187,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#1C1917',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  adminOuter: {
-    alignItems: 'stretch',
-    justifyContent: 'flex-start',
-    backgroundColor: '#F6F5F2',
   },
   topControlBar: {
     width: '100%',

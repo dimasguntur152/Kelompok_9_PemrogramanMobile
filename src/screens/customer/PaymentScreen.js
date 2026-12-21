@@ -90,7 +90,14 @@ export const PaymentScreen = () => {
       if (isRetry) syncCustomerOrder(order);
       navigateTo('payment_waiting', { orderId: order.id });
     } catch (error) {
-      setPaymentError(error.message || 'Bukti pembayaran gagal dikirim. Silakan coba lagi.');
+      const message = error.message || '';
+      setPaymentError(
+        /network request failed|failed to fetch/i.test(message)
+          ? 'Tidak dapat terhubung ke server. Periksa koneksi internet lalu coba lagi.'
+          : /unsupported formdatapart implementation/i.test(message)
+            ? 'Bukti pembayaran tidak dapat diproses. Pilih ulang foto lalu coba lagi.'
+            : message || 'Bukti pembayaran gagal dikirim. Silakan coba lagi.'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -186,7 +193,7 @@ export const PaymentScreen = () => {
         >
           <Text style={styles.summaryTitle}>Bukti Pembayaran</Text>
           <Text style={styles.uploadHint}>
-            Unggah screenshot atau foto transaksi. Format JPG, PNG, atau WEBP, maksimal 5 MB.
+            Unggah screenshot atau foto transaksi. Format JPG, PNG, WEBP, GIF, BMP, TIFF, HEIC/HEIF, atau AVIF. Maksimal 5 MB.
           </Text>
           {proofAsset ? (
             <Image source={{ uri: proofAsset.uri }} style={styles.proofPreview} resizeMode="contain" />

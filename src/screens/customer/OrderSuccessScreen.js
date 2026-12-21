@@ -49,12 +49,14 @@ export const OrderSuccessScreen = () => {
             <Text style={styles.orderNumber}>{activeOrder.orderNumber}</Text>
           </View>
 
-          <View style={styles.infoRow}>
-            <Text style={styles.label}>Status:</Text>
-            <View style={styles.statusBadge}>
-              <Text style={styles.statusText}>{activeOrder.status}</Text>
+          {activeOrder.status === 'Selesai' ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>Status:</Text>
+              <View style={styles.statusBadge}>
+                <Text style={styles.statusText}>Selesai</Text>
+              </View>
             </View>
-          </View>
+          ) : null}
 
           <View style={styles.infoRow}>
             <Text style={styles.label}>Metode:</Text>

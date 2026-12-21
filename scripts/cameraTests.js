@@ -33,6 +33,7 @@
  */
 
 require('dotenv').config();
+process.env.DATA_STORE = 'json';
 const fs = require('fs');
 const path = require('path');
 const http = require('http');

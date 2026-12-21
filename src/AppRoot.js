@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useCallback } from 'react';
+import React, { useMemo, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -7,7 +7,6 @@ import {
   StatusBar,
   ActivityIndicator,
   Text,
-  TouchableOpacity,
 } from 'react-native';
 import { useApp } from './context/AppContext';
 import { Header } from './components/Header';
@@ -35,8 +34,6 @@ import { ProfileScreen } from './screens/customer/ProfileScreen';
 import { LocationScreen } from './screens/customer/LocationScreen';
 import { NotificationScreen } from './screens/customer/NotificationScreen';
 import { AdminDashboardScreen } from './screens/admin/AdminDashboardScreen';
-import { Ionicons } from '@expo/vector-icons';
-
 import { colors } from './theme/colors';
 
 const getScreenConfig = (currentScreen, activeOrderNumber) => {
@@ -199,9 +196,6 @@ export const AppRoot = () => {
     authState,
     currentUser,
     userProfile,
-    latestInAppNotification,
-    dismissInAppNotification,
-    handleNotificationNavigation,
     refreshCustomerOrders,
     goBack,
     navigateTo,
@@ -250,12 +244,6 @@ export const AppRoot = () => {
     () => getScreenConfig(currentScreen, activeOrderNumber),
     [currentScreen, activeOrderNumber]
   );
-
-  const handleBannerPress = useCallback(() => {
-    const data = latestInAppNotification?.data;
-    dismissInAppNotification();
-    if (data) handleNotificationNavigation(data);
-  }, [latestInAppNotification, dismissInAppNotification, handleNotificationNavigation]);
 
   // 1. Session Verification State
   if (authState === 'CHECKING') {
@@ -327,36 +315,6 @@ export const AppRoot = () => {
             />
           )}
 
-          {latestInAppNotification && (
-            <TouchableOpacity
-              style={styles.inAppBanner}
-              activeOpacity={0.9}
-              onPress={handleBannerPress}
-              accessibilityRole="button"
-              accessibilityLabel="Buka halaman dari notifikasi"
-            >
-              <View style={styles.inAppBannerIconBox}>
-                <Ionicons name="notifications" size={16} color={colors.textInverse} />
-              </View>
-              <View style={styles.inAppBannerContent}>
-                <Text style={styles.inAppBannerTitle} numberOfLines={1}>
-                  {latestInAppNotification.title || 'Kedai Tong Djajakarta'}
-                </Text>
-                <Text style={styles.inAppBannerBody} numberOfLines={2}>
-                  {latestInAppNotification.body || 'Pemberitahuan baru telah tiba.'}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.inAppBannerClose}
-                onPress={dismissInAppNotification}
-                accessibilityRole="button"
-                accessibilityLabel="Tutup notifikasi"
-              >
-                <Ionicons name="close" size={16} color={colors.textMuted} />
-              </TouchableOpacity>
-            </TouchableOpacity>
-          )}
-
           <View style={styles.contentArea}>
             <RenderProfiler id={`Screen:${currentScreen}`}>
               <Component />
@@ -391,49 +349,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textSecondary,
     fontWeight: '600',
-  },
-  inAppBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    marginHorizontal: 12,
-    marginTop: 8,
-    marginBottom: 4,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.primaryBorder,
-    shadowColor: colors.shadowColor,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  inAppBannerIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  inAppBannerContent: {
-    flex: 1,
-  },
-  inAppBannerTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginBottom: 2,
-  },
-  inAppBannerBody: {
-    fontSize: 11,
-    color: colors.textSecondary,
-    lineHeight: 15,
-  },
-  inAppBannerClose: {
-    padding: 6,
-    marginLeft: 6,
   },
 });

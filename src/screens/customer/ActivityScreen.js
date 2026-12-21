@@ -12,72 +12,12 @@ import { colors } from '../../theme/colors';
 import { formatRupiah } from '../../data/mockData';
 
 export const ActivityScreen = () => {
-  const { orders, navigateTo, setActiveOrderId } = useApp();
+  const { orders, navigateTo, setActiveOrderId, setOrderFinishedReturnTo } = useApp();
 
   const handleOrderPress = (orderId) => {
     setActiveOrderId(orderId);
+    setOrderFinishedReturnTo('aktivitas');
     navigateTo('order_detail', { orderId });
-  };
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case 'Selesai':
-        return {
-          bg: '#E8F5E9',
-          text: '#2E7D32',
-          border: '#C8E6C9',
-          icon: 'checkmark-circle',
-        };
-      case 'Menunggu':
-        return {
-          bg: '#FAF0E4',
-          text: '#5A2E1F',
-          border: '#E5D6C5',
-          icon: 'time',
-        };
-      case 'Menunggu Konfirmasi Admin':
-        return {
-          bg: '#FFF4D8',
-          text: '#9B6B00',
-          border: '#F0DCA8',
-          icon: 'time',
-        };
-      case 'Pembayaran Ditolak':
-        return {
-          bg: '#FCEDEE',
-          text: '#B3323E',
-          border: '#F0D5D7',
-          icon: 'close-circle',
-        };
-      case 'Diproses':
-        return {
-          bg: '#F8F3EB',
-          text: '#8B5E3C',
-          border: '#E5D6C5',
-          icon: 'flame',
-        };
-      case 'Sedang Diantar':
-        return {
-          bg: '#FAF0E4',
-          text: '#8B5E3C',
-          border: '#E5D6C5',
-          icon: 'bicycle',
-        };
-      case 'Siap Diambil':
-        return {
-          bg: '#FAF0E4',
-          text: '#8B5E3C',
-          border: '#E5D6C5',
-          icon: 'storefront',
-        };
-      default:
-        return {
-          bg: '#F8F3EB',
-          text: '#8A776B',
-          border: '#E5D6C5',
-          icon: 'information-circle',
-        };
-    }
   };
 
   // 1. Empty State
@@ -118,7 +58,7 @@ export const ActivityScreen = () => {
       showsVerticalScrollIndicator={false}
     >
       {orders.map((ord) => {
-        const badge = getStatusBadge(ord.status);
+        const isCompleted = ord.status === 'Selesai';
         return (
           <View key={ord.id} style={styles.orderCard}>
             {/* Header: Order Number, Date, Status */}
@@ -128,22 +68,17 @@ export const ActivityScreen = () => {
                 <Text style={styles.orderDate}>{ord.date || 'Hari ini'}</Text>
               </View>
 
-              <View
-                style={[
-                  styles.statusBadge,
-                  { backgroundColor: badge.bg, borderColor: badge.border },
-                ]}
-              >
-                <Ionicons
-                  name={badge.icon}
-                  size={12}
-                  color={badge.text}
-                  style={{ marginRight: 4 }}
-                />
-                <Text style={[styles.statusText, { color: badge.text }]}>
-                  {ord.status}
-                </Text>
-              </View>
+              {isCompleted ? (
+                <View style={[styles.statusBadge, styles.completedStatusBadge]}>
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={12}
+                    color="#2E7D32"
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={[styles.statusText, styles.completedStatusText]}>Selesai</Text>
+                </View>
+              ) : null}
             </View>
 
             {/* Menu Items Summary */}
@@ -259,10 +194,12 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
+  completedStatusBadge: { backgroundColor: '#E8F5E9', borderColor: '#C8E6C9' },
   statusText: {
     fontSize: 11,
     fontWeight: '700',
   },
+  completedStatusText: { color: '#2E7D32' },
   cardBody: {
     paddingVertical: 8,
     borderTopWidth: 1,

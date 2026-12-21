@@ -58,7 +58,7 @@
       "image": "https://res.cloudinary.com/wezbgh2i/image/upload/v1794285304/Kopi_Baileys.webp",
       "category": "Kopi",
       "label": null,
-      "status": "habis"
+      "status": "active"
     },
     {
       "id": 7,
@@ -507,6 +507,157 @@
   ],
   "orders": [
     {
+      "id": "TDJ-013",
+      "orderNumber": "#TDJ-013",
+      "userId": 1796042639051,
+      "clientRequestId": "order-1797862946004-dm56qntc64",
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Menunggu",
+      "paymentStatus": "Lunas",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "5",
+          "name": "Hot Americano",
+          "price": 8000,
+          "quantity": 1,
+          "subtotal": 8000
+        },
+        {
+          "id": "6",
+          "name": "Kopi Baileys",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        }
+      ],
+      "subtotal": 21000,
+      "total": 21000,
+      "paymentProofFile": "1ff3a893180b8bd82198b6e75a54c597.png",
+      "paymentProofSubmittedAt": "2026-12-21T14:22:26.032Z",
+      "chatMessages": [
+        {
+          "id": "msg_1797862976411_2f613f",
+          "sender": "seller",
+          "text": "Halo kak apakah ada catatan pesanan",
+          "time": "21:22",
+          "createdAt": "2026-12-21T14:22:56.411Z"
+        },
+        {
+          "id": "msg_1797862989666_f7e431",
+          "sender": "customer",
+          "text": "gak ada kak aman",
+          "time": "21:23",
+          "createdAt": "2026-12-21T14:23:09.666Z"
+        }
+      ],
+      "createdAt": "2026-12-21T14:22:26.032Z",
+      "paymentVerifiedAt": "2026-12-21T14:22:36.131Z",
+      "paymentRejectionReason": null,
+      "updatedAt": "2026-12-21T14:22:36.131Z"
+    },
+    {
+      "id": "TDJ-012",
+      "orderNumber": "#TDJ-012",
+      "userId": 1796042639051,
+      "clientRequestId": "order-1797862266024-mil8ft3893",
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "paymentStatus": "Lunas",
+      "method": "Ambil di Kedai",
+      "location": "GKB 2 Basement, Kampus 3 UMM",
+      "deliveryNotes": "",
+      "deliveryFee": 0,
+      "items": [
+        {
+          "id": "1",
+          "name": "Americano",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        }
+      ],
+      "subtotal": 13000,
+      "total": 13000,
+      "paymentProofFile": "a7fd2d4fe5b1d916307376e6da065cd1.jpg",
+      "paymentProofSubmittedAt": "2026-12-21T14:11:06.097Z",
+      "chatMessages": [],
+      "createdAt": "2026-12-21T14:11:06.097Z",
+      "paymentVerifiedAt": "2026-12-21T14:12:14.635Z",
+      "paymentRejectionReason": null,
+      "updatedAt": "2026-12-21T14:12:19.261Z",
+      "completionNotified": true
+    },
+    {
+      "id": "TDJ-011",
+      "orderNumber": "#TDJ-011",
+      "userId": 1796042639051,
+      "clientRequestId": "order-1797848438334-qv5btv6dxz",
+      "userEmail": "sumoro@gmail.com",
+      "customerName": "sumoro",
+      "date": "Baru saja",
+      "status": "Selesai",
+      "paymentStatus": "Lunas",
+      "method": "Diantar",
+      "location": "GKB 2 lantai 5",
+      "deliveryNotes": "Depan kantor",
+      "deliveryFee": 3000,
+      "items": [
+        {
+          "id": "1",
+          "name": "Americano",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        },
+        {
+          "id": "20",
+          "name": "Light Spark Lychee",
+          "price": 15000,
+          "quantity": 1,
+          "subtotal": 15000
+        },
+        {
+          "id": "29",
+          "name": "Mie Abang Jago",
+          "price": 15000,
+          "quantity": 2,
+          "subtotal": 30000
+        },
+        {
+          "id": "30",
+          "name": "Mix Platter",
+          "price": 13000,
+          "quantity": 1,
+          "subtotal": 13000
+        },
+        {
+          "id": "31",
+          "name": "Nasi Ayam Merah",
+          "price": 15000,
+          "quantity": 1,
+          "subtotal": 15000
+        }
+      ],
+      "subtotal": 86000,
+      "total": 89000,
+      "paymentProofFile": "8991a8d4afdcb31ce0ec0a39236c569f.png",
+      "paymentProofSubmittedAt": "2026-12-21T10:20:39.242Z",
+      "chatMessages": [],
+      "createdAt": "2026-12-21T10:20:39.242Z",
+      "paymentVerifiedAt": "2026-12-21T10:21:12.813Z",
+      "paymentRejectionReason": null,
+      "updatedAt": "2026-12-21T10:21:51.782Z",
+      "completionNotified": true
+    },
+    {
       "id": "TDJ-010",
       "orderNumber": "#TDJ-010",
       "userId": 1796042639051,
@@ -563,7 +714,7 @@
       "userEmail": "sumoro@gmail.com",
       "customerName": "sumoro",
       "date": "Baru saja",
-      "status": "Menunggu",
+      "status": "Selesai",
       "paymentStatus": "Lunas",
       "method": "Ambil di Kedai",
       "location": "GKB 2 Basement, Kampus 3 UMM",
@@ -586,7 +737,8 @@
       "createdAt": "2026-12-18T14:27:33.957Z",
       "paymentVerifiedAt": "2026-12-18T14:28:02.216Z",
       "paymentRejectionReason": null,
-      "updatedAt": "2026-12-18T14:28:02.216Z"
+      "updatedAt": "2026-12-21T10:19:28.342Z",
+      "completionNotified": true
     },
     {
       "id": "TDJ-008",
@@ -596,7 +748,7 @@
       "userEmail": "sumoro@gmail.com",
       "customerName": "sumoro",
       "date": "Baru saja",
-      "status": "Menunggu",
+      "status": "Selesai",
       "paymentStatus": "Lunas",
       "method": "Ambil di Kedai",
       "location": "GKB 2 Basement, Kampus 3 UMM",
@@ -627,7 +779,8 @@
       "createdAt": "2026-12-18T13:04:29.178Z",
       "paymentVerifiedAt": "2026-12-18T13:08:07.774Z",
       "paymentRejectionReason": null,
-      "updatedAt": "2026-12-18T13:08:07.774Z"
+      "updatedAt": "2026-12-21T10:19:29.726Z",
+      "completionNotified": true
     },
     {
       "id": "TDJ-007",
@@ -637,7 +790,7 @@
       "userEmail": "sumoro@gmail.com",
       "customerName": "sumoro",
       "date": "Baru saja",
-      "status": "Menunggu",
+      "status": "Selesai",
       "paymentStatus": "Lunas",
       "method": "Ambil di Kedai",
       "location": "GKB 2 Basement, Kampus 3 UMM",
@@ -660,7 +813,8 @@
       "createdAt": "2026-12-18T12:44:15.280Z",
       "paymentVerifiedAt": "2026-12-18T12:48:06.470Z",
       "paymentRejectionReason": null,
-      "updatedAt": "2026-12-18T12:48:06.470Z"
+      "updatedAt": "2026-12-21T10:19:31.443Z",
+      "completionNotified": true
     },
     {
       "id": "TDJ-006",
@@ -887,15 +1041,15 @@
       "deviceId": "22F76",
       "platform": "ios",
       "deviceName": "iPhone",
-      "userId": 1796042639051,
-      "userEmail": "sumoro@gmail.com",
+      "userId": "admin-001",
+      "userEmail": "admin@gmail.com",
       "status": "active",
       "createdAt": "2026-11-30T15:14:06.819Z",
-      "updatedAt": "2026-12-15T05:36:01.607Z"
+      "updatedAt": "2026-12-21T14:21:49.342Z"
     },
     {
       "id": 1796054901755,
-      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXX35K8K]",
+      "pushToken": "ExponentPushToken[Simulated-TDJ-web-MXXD5H6Q]",
       "deviceId": "web-device",
       "platform": "web",
       "deviceName": "Perangkat web",
@@ -903,7 +1057,7 @@
       "userEmail": "sumoro@gmail.com",
       "status": "active",
       "createdAt": "2026-11-30T16:08:21.754Z",
-      "updatedAt": "2026-12-21T09:41:49.371Z"
+      "updatedAt": "2026-12-21T14:21:41.678Z"
     },
     {
       "id": 1796055150680,
@@ -919,6 +1073,171 @@
     }
   ],
   "notifications": [
+    {
+      "id": 1797862339663,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-012 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-012",
+        "orderNumber": "#TDJ-012"
+      },
+      "orderId": "TDJ-012",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a298f2-3463-708a-8dd4-1b55a236dc75"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a298f2-3463-708a-8dd4-1b55a236dc75"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T14:12:19.664Z"
+    },
+    {
+      "id": 1797848512194,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-011 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-011",
+        "orderNumber": "#TDJ-011"
+      },
+      "orderId": "TDJ-011",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a2981f-35ac-7192-8cfa-5a4e73f53b52"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a2981f-35ac-7192-8cfa-5a4e73f53b52"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T10:21:52.194Z"
+    },
+    {
+      "id": 1797848371735,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-007 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-007",
+        "orderNumber": "#TDJ-007"
+      },
+      "orderId": "TDJ-007",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a2981d-10ee-7059-8553-c7b784efe59a"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a2981d-10ee-7059-8553-c7b784efe59a"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T10:19:31.735Z"
+    },
+    {
+      "id": 1797848370016,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-008 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-008",
+        "orderNumber": "#TDJ-008"
+      },
+      "orderId": "TDJ-008",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a2981d-0a3a-72c4-ba14-bbb1f82086db"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a2981d-0a3a-72c4-ba14-bbb1f82086db"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T10:19:30.016Z"
+    },
+    {
+      "id": 1797848368796,
+      "title": "Pesanan Selesai! 🎉",
+      "body": "Pesanan #TDJ-009 telah selesai. Terima kasih sudah memesan di Kedai Tong Djajakarta! Silakan cek detail pesananmu.",
+      "data": {
+        "screen": "order_detail",
+        "orderId": "TDJ-009",
+        "orderNumber": "#TDJ-009"
+      },
+      "orderId": "TDJ-009",
+      "targetUserId": 1796042639051,
+      "targetTokens": [
+        "ExponentPushToken[fFLGCdCOLttMcCKnSGtnOu]"
+      ],
+      "status": "sent",
+      "expoResult": {
+        "success": true,
+        "status": 200,
+        "data": [
+          {
+            "status": "ok",
+            "id": "01a2981d-0578-7680-8772-89c40da0b800"
+          }
+        ],
+        "tickets": [
+          {
+            "status": "ok",
+            "id": "01a2981d-0578-7680-8772-89c40da0b800"
+          }
+        ]
+      },
+      "createdAt": "2026-12-21T10:19:28.796Z"
+    },
     {
       "id": 1797605386542,
       "title": "Pesanan Selesai! 🎉",

@@ -12,7 +12,7 @@ import { colors } from '../../theme/colors';
 import { formatRupiah } from '../../data/mockData';
 
 export const OrderFinishedScreen = () => {
-  const { activeOrder, navigateTo } = useApp();
+  const { activeOrder, orderFinishedReturnTo, navigateTo } = useApp();
 
   // Safe fallback to prevent blank/white screen under any condition
   const order = activeOrder || {
@@ -24,8 +24,9 @@ export const OrderFinishedScreen = () => {
     items: [{ name: 'Kopi Susu Mantap', quantity: 1, price: 13000 }],
   };
 
-  const handleBackToHistory = () => {
-    navigateTo('aktivitas');
+  const returnToHistory = orderFinishedReturnTo === 'aktivitas';
+  const handleReturn = () => {
+    navigateTo(returnToHistory ? 'aktivitas' : 'beranda');
   };
 
   return (
@@ -139,22 +140,23 @@ export const OrderFinishedScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Primary Action: Kembali ke Riwayat Pesanan */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.historyBtn}
-          onPress={handleBackToHistory}
+          onPress={handleReturn}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Kembali ke Riwayat Pesanan"
+          accessibilityLabel={returnToHistory ? 'Kembali ke Riwayat Pesanan' : 'Kembali ke Beranda'}
         >
           <Ionicons
-            name="arrow-back"
+            name={returnToHistory ? 'arrow-back' : 'home-outline'}
             size={18}
             color={colors.surface}
             style={{ marginRight: 8 }}
           />
-          <Text style={styles.historyBtnText}>Kembali ke Riwayat Pesanan</Text>
+          <Text style={styles.historyBtnText}>
+            {returnToHistory ? 'Kembali ke Riwayat Pesanan' : 'Kembali ke Beranda'}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>

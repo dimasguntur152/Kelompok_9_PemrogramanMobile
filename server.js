@@ -22,6 +22,7 @@ const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const express = require('express');
 const dbPool = require('./src/config/db');
+const registerMysqlRoutes = require('./src/backend/mysqlRoutes');
 
 const PORT = process.env.PORT || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || 'kedai_tong_djajakarta_super_secret_jwt_key_2026_umm';
@@ -29,6 +30,63 @@ const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 const DB_FILE = path.join(__dirname, 'db.json');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const PAYMENT_PROOFS_DIR = path.join(__dirname, 'private_uploads', 'payment-proofs');
+const PAYMENT_PROOF_EXTENSIONS = Object.freeze({
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/bmp': '.bmp',
+  'image/tiff': '.tif',
+  'image/heic': '.heic',
+  'image/heif': '.heif',
+  'image/avif': '.avif',
+});
+const PAYMENT_PROOF_MIME_TYPES = Object.freeze(
+  Object.fromEntries(Object.entries(PAYMENT_PROOF_EXTENSIONS).map(([mimeType, extension]) => [extension, mimeType]))
+);
+const PAYMENT_PROOF_FORMATS_LABEL = 'JPG, PNG, WEBP, GIF, BMP, TIFF, HEIC/HEIF, atau AVIF';
+
+function hasIsoBmffBrand(buffer, acceptedBrands) {
+  if (buffer.length < 16 || buffer.toString('ascii', 4, 8) !== 'ftyp') return false;
+  const boxSize = buffer.readUInt32BE(0);
+  const boxEnd = boxSize === 0 ? buffer.length : Math.min(buffer.length, boxSize);
+  if (acceptedBrands.includes(buffer.toString('ascii', 8, 12))) return true;
+  for (let offset = 16; offset + 4 <= boxEnd; offset += 4) {
+    if (acceptedBrands.includes(buffer.toString('ascii', offset, offset + 4))) return true;
+  }
+  return false;
+}
+
+function isValidPaymentProof(buffer, mimeType) {
+  switch (mimeType) {
+    case 'image/jpeg':
+      return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    case 'image/png':
+      return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    case 'image/webp':
+      return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' &&
+        buffer.toString('ascii', 8, 12) === 'WEBP';
+    case 'image/gif':
+      return buffer.length >= 6 && ['GIF87a', 'GIF89a'].includes(buffer.toString('ascii', 0, 6));
+    case 'image/bmp':
+      return buffer.length >= 2 && buffer.toString('ascii', 0, 2) === 'BM';
+    case 'image/tiff':
+      return buffer.length >= 4 && (
+        buffer.subarray(0, 4).equals(Buffer.from([0x49, 0x49, 0x2a, 0x00])) ||
+        buffer.subarray(0, 4).equals(Buffer.from([0x4d, 0x4d, 0x00, 0x2a])) ||
+        buffer.subarray(0, 4).equals(Buffer.from([0x49, 0x49, 0x2b, 0x00])) ||
+        buffer.subarray(0, 4).equals(Buffer.from([0x4d, 0x4d, 0x00, 0x2b]))
+      );
+    case 'image/heic':
+      return hasIsoBmffBrand(buffer, ['heic', 'heix', 'hevc', 'hevx']);
+    case 'image/heif':
+      return hasIsoBmffBrand(buffer, ['mif1', 'msf1', 'heic', 'heix', 'hevc', 'hevx']);
+    case 'image/avif':
+      return hasIsoBmffBrand(buffer, ['avif', 'avis']);
+    default:
+      return false;
+  }
+}
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(PAYMENT_PROOFS_DIR, { recursive: true });
@@ -38,9 +96,12 @@ const DEMO_EMAIL = 'civitas@umm.ac.id';
 const DEMO_PASSWORD_RAW = 'KedaiTong123';
 const DEMO_PASSWORD_HASH = crypto.createHash('sha256').update(DEMO_PASSWORD_RAW).digest('hex');
 const ADMIN_EMAIL = 'admin@gmail.com';
+const DATA_STORE = String(process.env.DATA_STORE || 'json').toLowerCase();
+const USE_MYSQL = DATA_STORE === 'mysql';
 
 const server = jsonServer.create();
 const router = jsonServer.router(DB_FILE);
+const mysqlApiRouter = express.Router();
 const middlewares = jsonServer.defaults();
 
 // Set of revoked tokens (Token Blacklist for secure logout)
@@ -49,6 +110,13 @@ const revokedTokens = new Set();
 server.use(middlewares);
 server.use('/uploads', express.static(UPLOADS_DIR));
 server.use(jsonServer.bodyParser);
+server.use((req, res, next) => {
+  if (!USE_MYSQL) return next();
+  return mysqlApiRouter(req, res, (error) => {
+    if (error) return next(error);
+    return res.status(404).json({ success: false, error: 'Endpoint tidak ditemukan.' });
+  });
+});
 
 // =========================================================================
 // HELPER FUNCTIONS
@@ -161,8 +229,8 @@ const paymentProofUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, callback) => {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype?.toLowerCase())) {
-      const error = new Error('Format bukti harus JPG, PNG, atau WEBP.');
+    if (!Object.prototype.hasOwnProperty.call(PAYMENT_PROOF_EXTENSIONS, file.mimetype?.toLowerCase())) {
+      const error = new Error(`Format bukti tidak didukung. Gunakan ${PAYMENT_PROOF_FORMATS_LABEL}.`);
       error.code = 'INVALID_PAYMENT_PROOF';
       callback(error);
       return;
@@ -184,13 +252,11 @@ function handlePaymentProofUpload(req, res, next) {
       return res.status(400).json({ success: false, error: 'Pilih bukti pembayaran terlebih dahulu.' });
     }
 
-    const buffer = req.file.buffer;
-    const isPng = buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-    const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-    const isWebp = buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' &&
-      buffer.toString('ascii', 8, 12) === 'WEBP';
-    if (!isPng && !isJpeg && !isWebp) {
-      return res.status(400).json({ success: false, error: 'Isi file bukan gambar JPG, PNG, atau WEBP yang valid.' });
+    if (!isValidPaymentProof(req.file.buffer, req.file.mimetype?.toLowerCase())) {
+      return res.status(400).json({
+        success: false,
+        error: `Isi file tidak sesuai format gambar. Pastikan file benar-benar ${PAYMENT_PROOF_FORMATS_LABEL}.`,
+      });
     }
     next();
   });
@@ -747,11 +813,7 @@ server.get('/api/admin/orders/:id/payment-proof', verifyToken, requireAdmin, (re
     if (fileName !== order.paymentProofFile || !fs.existsSync(filePath)) {
       return res.status(404).json({ success: false, error: 'File bukti pembayaran tidak ditemukan.' });
     }
-    const contentType = {
-      '.jpg': 'image/jpeg',
-      '.png': 'image/png',
-      '.webp': 'image/webp',
-    }[path.extname(fileName)];
+    const contentType = PAYMENT_PROOF_MIME_TYPES[path.extname(fileName)];
     if (!contentType) return res.status(404).json({ success: false, error: 'Format bukti pembayaran tidak valid.' });
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -865,7 +927,7 @@ server.post('/orders/:id/payment-proof', verifyToken, handlePaymentProofUpload, 
       return res.status(409).json({ success: false, error: 'Bukti hanya dapat dikirim ulang setelah ditolak admin.' });
     }
 
-    const extension = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[req.file.mimetype];
+    const extension = PAYMENT_PROOF_EXTENSIONS[req.file.mimetype.toLowerCase()];
     const fileName = `${crypto.randomBytes(16).toString('hex')}${extension}`;
     const filePath = path.join(PAYMENT_PROOFS_DIR, fileName);
     fs.writeFileSync(filePath, req.file.buffer, { flag: 'wx' });
@@ -1011,7 +1073,7 @@ server.post('/orders', verifyToken, handlePaymentProofUpload, async (req, res) =
     const method = orderInput.method === 'Diantar' ? 'Diantar' : 'Ambil di Kedai';
     const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
     const deliveryFee = method === 'Diantar' ? 3000 : 0;
-    const extension = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[req.file.mimetype];
+    const extension = PAYMENT_PROOF_EXTENSIONS[req.file.mimetype.toLowerCase()];
     const proofFileName = `${crypto.randomBytes(16).toString('hex')}${extension}`;
     const proofFilePath = path.join(PAYMENT_PROOFS_DIR, proofFileName);
     const newOrder = {
@@ -1049,6 +1111,45 @@ server.post('/orders', verifyToken, handlePaymentProofUpload, async (req, res) =
     } catch (error) {
       if (fs.existsSync(proofFilePath)) fs.unlinkSync(proofFilePath);
       throw error;
+    }
+
+    const adminUsers = (db.users || []).filter((user) => user.role === 'admin');
+    const adminUserIds = new Set(adminUsers.map((user) => String(user.id)));
+    const adminEmails = new Set(
+      adminUsers.map((user) => String(user.email || '').trim().toLowerCase())
+    );
+    const adminPushTokens = [...new Set(
+      (db.devices || [])
+        .filter((device) =>
+          device.status === 'active' &&
+          isExpoPushToken(device.pushToken) &&
+          (
+            adminUserIds.has(String(device.userId)) ||
+            adminEmails.has(String(device.userEmail || '').trim().toLowerCase())
+          )
+        )
+        .map((device) => device.pushToken)
+    )];
+
+    if (adminPushTokens.length > 0) {
+      void sendExpoPushNotification({
+        tokens: adminPushTokens,
+        title: 'Pesanan Baru Masuk',
+        body: `${newOrder.orderNumber} dari ${newOrder.customerName || newOrder.userEmail || 'customer'} menunggu diproses.`,
+        data: {
+          type: 'new_order',
+          screen: 'admin_dashboard',
+          orderId: newOrder.id,
+        },
+      }).then((pushResult) => {
+        if (!pushResult.success) {
+          console.error('[NewOrderNotification] Push ke perangkat admin gagal:', pushResult.error);
+        }
+      }).catch((error) => {
+        console.error('[NewOrderNotification] Push ke perangkat admin gagal:', error.message);
+      });
+    } else {
+      console.warn('[NewOrderNotification] Tidak ada perangkat admin aktif yang terdaftar.');
     }
 
     return res.status(201).json({
@@ -1297,8 +1398,7 @@ async function sendExpoPushNotification({ tokens, title, body, data = {} }) {
 
   if (simulatedTokens.length > 0) {
     console.warn(
-      `[PushNotification WARN] Menemukan ${simulatedTokens.length} token simulasi. Token simulasi diabaikan karena tidak dapat diproses oleh APNs/FCM:`,
-      simulatedTokens
+      `[PushNotification WARN] ${simulatedTokens.length} token simulasi diabaikan karena tidak dapat diproses oleh APNs/FCM.`
     );
   }
 
@@ -1324,7 +1424,7 @@ async function sendExpoPushNotification({ tokens, title, body, data = {} }) {
     _displayInForeground: true,
   }));
 
-  console.log(`[PushNotification] Mengirim push notification ke ${validTokens.length} token Expo asli:`, validTokens);
+  console.log(`[PushNotification] Mengirim push notification ke ${validTokens.length} perangkat Expo.`);
   console.log(`[PushNotification] Detail Judul: "${title}"`);
   console.log(`[PushNotification] Detail Pesan: "${body}"`);
   console.log(`[PushNotification] Payload Data:`, JSON.stringify(data));
@@ -1349,14 +1449,13 @@ async function sendExpoPushNotification({ tokens, title, body, data = {} }) {
     const ticketSuccesses = [];
 
     tickets.forEach((ticket, idx) => {
-      const currentToken = validTokens[idx] || 'Token';
       if (ticket?.status === 'error') {
         const errDetail = ticket.details?.error || 'UnknownError';
-        const errMsg = `Token [${currentToken}]: ${ticket.message} (${errDetail})`;
+        const errMsg = `Perangkat #${idx + 1}: ${ticket.message} (${errDetail})`;
         console.error(`[PushNotification ERROR] Tiket #${idx + 1} Gagal: ${errMsg}`);
         ticketErrors.push(errMsg);
       } else if (ticket?.status === 'ok') {
-        console.log(`[PushNotification SUCCESS] Tiket #${idx + 1} Sukses! ID Tiket Expo: ${ticket.id} untuk ${currentToken}`);
+        console.log(`[PushNotification SUCCESS] Tiket #${idx + 1} berhasil. ID Tiket Expo: ${ticket.id}`);
         ticketSuccesses.push(ticket.id);
       }
     });
@@ -1703,7 +1802,29 @@ server.use((req, res, next) => {
   if (!isMenuMutation) return next();
   return verifyToken(req, res, () => requireAdmin(req, res, next));
 });
-server.use(router);
+if (USE_MYSQL) {
+  registerMysqlRoutes(mysqlApiRouter, {
+    ADMIN_EMAIL,
+    DEMO_EMAIL,
+    DEMO_PASSWORD_HASH,
+    DEMO_PASSWORD_RAW,
+    JWT_SECRET,
+    PAYMENT_PROOF_EXTENSIONS,
+    PAYMENT_PROOF_MIME_TYPES,
+    PAYMENT_PROOFS_DIR,
+    UPLOADS_DIR,
+    handleMenuImageFile,
+    handlePaymentProofUpload,
+    handlePhotoUpload,
+    isExpoPushToken,
+    requireAdmin,
+    revokedTokens,
+    sendExpoPushNotification,
+    verifyToken,
+  });
+} else {
+  server.use(router);
+}
 
 // Start Server if run directly
 if (require.main === module) {

@@ -23,6 +23,7 @@
  */
 
 require('dotenv').config();
+process.env.DATA_STORE = 'json';
 const http = require('http');
 const path = require('path');
 const { server } = require('../server');

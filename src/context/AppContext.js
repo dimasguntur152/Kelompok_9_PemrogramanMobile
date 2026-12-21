@@ -38,7 +38,6 @@ export const AppProvider = ({ children }) => {
   // Push Notification State (Week 11)
   const [pushToken, setPushToken] = useState(null);
   const [isPushRegistered, setIsPushRegistered] = useState(false);
-  const [latestInAppNotification, setLatestInAppNotification] = useState(null);
   const lastHandledNotifIdRef = useRef(null);
 
   // Navigation State
@@ -68,6 +67,7 @@ export const AppProvider = ({ children }) => {
   // Orders State
   const [orders, setOrders] = useState(INITIAL_ORDERS);
   const [activeOrderId, setActiveOrderId] = useState('TDJ-001');
+  const [orderFinishedReturnTo, setOrderFinishedReturnTo] = useState('beranda');
 
   // Lifecycle & stability refs untuk mencegah memory leak dan stale-closure re-renders
   const isMountedRef = useRef(true);
@@ -218,12 +218,17 @@ export const AppProvider = ({ children }) => {
       if (!isMountedRef.current || authStateRef.current === 'UNAUTHENTICATED') {
         return result;
       }
+      if (!result.success) {
+        console.warn('[PushNotification] Registrasi perangkat gagal:', result.error);
+        return result;
+      }
       if (result.success && result.pushToken) {
         setPushToken(result.pushToken);
         setIsPushRegistered(true);
       }
       return result;
     } catch (err) {
+      console.warn('[PushNotification] Registrasi perangkat gagal:', err.message);
       return { success: false, error: err.message };
     }
   }, []);
@@ -259,9 +264,11 @@ export const AppProvider = ({ children }) => {
           setCurrentUser(session.user);
           syncUserProfile(session.user);
           const isAdmin = session.user.role === 'admin';
+          registerDevicePushToken(session.user).catch((error) => {
+            console.warn('[PushNotification] Registrasi perangkat gagal:', error.message);
+          });
           if (!isAdmin) {
             loadProfilePhoto().catch(() => {});
-            registerDevicePushToken(session.user).catch(() => {});
             loadCustomerOrders().catch(() => {});
           }
           const landingScreen = isAdmin ? 'admin_dashboard' : 'beranda';
@@ -434,6 +441,7 @@ export const AppProvider = ({ children }) => {
         // Navigasi ketika notifikasi ditekan (Task 03):
         // 1. Aplikasi membuka halaman Aktivitas / riwayat pemesanan sebagai konteks dasar
         // 2. Arahkan customer langsung ke halaman Detail Pesanan sesuai orderId nyata
+        setOrderFinishedReturnTo('aktivitas');
         setActiveTab('aktivitas');
         setScreenStack(['aktivitas', 'order_detail']);
         setCurrentScreen('order_detail');
@@ -468,15 +476,7 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     let isActive = true;
     const cleanup = setupNotificationListeners(
-      (notification) => {
-        if (!isActive) return;
-        setLatestInAppNotification({
-          title: notification?.request?.content?.title,
-          body: notification?.request?.content?.body,
-          data: notification?.request?.content?.data,
-          receivedAt: new Date().toISOString(),
-        });
-      },
+      null,
       (response) => {
         if (!isActive) return;
         const data = response?.notification?.request?.content?.data || {};
@@ -570,9 +570,11 @@ export const AppProvider = ({ children }) => {
       setCurrentUser(result.session.user);
       syncUserProfile(result.session.user);
       const isAdmin = result.session.user.role === 'admin';
+      registerDevicePushToken(result.session.user).catch((error) => {
+        console.warn('[PushNotification] Registrasi perangkat gagal:', error.message);
+      });
       if (!isAdmin) {
         loadProfilePhoto().catch(() => {});
-        registerDevicePushToken(result.session.user).catch(() => {});
         loadCustomerOrders().catch(() => {});
       }
       setSessionClearedMessage(null);
@@ -620,10 +622,6 @@ export const AppProvider = ({ children }) => {
 
   const dismissSessionClearedMessage = useCallback(() => {
     setSessionClearedMessage(null);
-  }, []);
-
-  const dismissInAppNotification = useCallback(() => {
-    setLatestInAppNotification(null);
   }, []);
 
   // Indeks Map menu berdasarkan ID untuk lookup O(1) saat operasi cart & perhitungan item
@@ -715,6 +713,7 @@ export const AppProvider = ({ children }) => {
     }, proofUri);
     setOrders((prev) => [newOrder, ...prev]);
     setActiveOrderId(newOrder.id);
+    setOrderFinishedReturnTo('beranda');
     clearCart();
     return newOrder;
   }, [
@@ -850,6 +849,8 @@ export const AppProvider = ({ children }) => {
       setDeliveryNotes,
       orders,
       activeOrderId,
+      orderFinishedReturnTo,
+      setOrderFinishedReturnTo,
       setActiveOrderId,
       activeOrder,
       createOrder,
@@ -877,8 +878,6 @@ export const AppProvider = ({ children }) => {
       // Push Notification state & methods (Week 11)
       pushToken,
       isPushRegistered,
-      latestInAppNotification,
-      dismissInAppNotification,
       registerDevicePushToken,
       handleNotificationNavigation,
     }),
@@ -909,6 +908,7 @@ export const AppProvider = ({ children }) => {
       deliveryNotes,
       orders,
       activeOrderId,
+      orderFinishedReturnTo,
       activeOrder,
       createOrder,
       advanceOrderStatus,
@@ -931,8 +931,6 @@ export const AppProvider = ({ children }) => {
       logout,
       pushToken,
       isPushRegistered,
-      latestInAppNotification,
-      dismissInAppNotification,
       registerDevicePushToken,
       handleNotificationNavigation,
     ]

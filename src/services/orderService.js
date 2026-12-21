@@ -1,6 +1,33 @@
 import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
 import { authenticatedFetch, getBaseUrl } from './apiClient';
 import { getItem } from './secureStoreService';
+
+const imageMimeTypeByExtension = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  avif: 'image/avif',
+};
+const supportedImageMimeTypes = new Set(Object.values(imageMimeTypeByExtension));
+const extensionByImageMimeType = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/bmp': 'bmp',
+  'image/tiff': 'tif',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+  'image/avif': 'avif',
+};
 
 const readResponse = async (response, fallbackMessage) => {
   let payload = {};
@@ -15,44 +42,49 @@ const readResponse = async (response, fallbackMessage) => {
   return payload;
 };
 
+const getImageDetails = (imageAsset, imageUri) => {
+  const assetMimeType = typeof imageAsset === 'object' ? imageAsset.mimeType?.toLowerCase() : null;
+  const assetFileName = typeof imageAsset === 'object' ? imageAsset.fileName : null;
+  const uriExtension = imageUri.split('?')[0].split('.').pop()?.toLowerCase();
+  const fileExtension = assetFileName?.split('.').pop()?.toLowerCase();
+  const mimeType = supportedImageMimeTypes.has(assetMimeType)
+    ? assetMimeType
+    : imageMimeTypeByExtension[uriExtension] || imageMimeTypeByExtension[fileExtension];
+
+  if (!mimeType) {
+    throw new Error(
+      'Format gambar tidak didukung. Pilih JPG, PNG, WEBP, GIF, BMP, TIFF, HEIC/HEIF, atau AVIF.'
+    );
+  }
+
+  const extension = extensionByImageMimeType[mimeType];
+  return {
+    mimeType,
+    fileName: assetFileName || `bukti-pembayaran.${extension}`,
+  };
+};
+
 const appendImage = async (formData, fieldName, imageAsset) => {
   const imageUri = typeof imageAsset === 'string' ? imageAsset : imageAsset?.uri;
   if (!imageUri) throw new Error('Bukti pembayaran tidak dapat dibaca.');
+  const { mimeType, fileName } = getImageDetails(imageAsset, imageUri);
+
   if (Platform.OS === 'web') {
     const response = await fetch(imageUri);
     if (!response.ok) throw new Error('Bukti pembayaran tidak dapat dibaca.');
     const imageBlob = await response.blob();
-    const assetType = typeof imageAsset === 'object' ? imageAsset.mimeType : null;
-    const mimeType = ['image/jpeg', 'image/png', 'image/webp'].includes(imageBlob.type)
-      ? imageBlob.type
-      : ['image/jpeg', 'image/png', 'image/webp'].includes(assetType)
-        ? assetType
-        : 'image/jpeg';
-    const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
-    const fileName = typeof imageAsset === 'object' && imageAsset.fileName
-      ? imageAsset.fileName
-      : `bukti-pembayaran.${extension}`;
-    formData.append(fieldName, imageBlob, fileName);
+    const uploadBlob = imageBlob.type === mimeType
+      ? imageBlob
+      : imageBlob.slice(0, imageBlob.size, mimeType);
+    formData.append(fieldName, uploadBlob, fileName);
     return;
   }
 
-  const assetType = typeof imageAsset === 'object' ? imageAsset.mimeType : null;
-  const uriExtension = imageUri.split('?')[0].split('.').pop()?.toLowerCase();
-  const mimeType = ['image/jpeg', 'image/png', 'image/webp'].includes(assetType)
-    ? assetType
-    : uriExtension === 'png'
-      ? 'image/png'
-      : uriExtension === 'webp'
-        ? 'image/webp'
-        : 'image/jpeg';
-  const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
-  formData.append(fieldName, {
-    uri: imageUri,
-    name: typeof imageAsset === 'object' && imageAsset.fileName
-      ? imageAsset.fileName
-      : `bukti-pembayaran.${extension}`,
-    type: mimeType,
-  });
+  const file = new File(imageUri);
+  const uploadFile = file.type === mimeType
+    ? file
+    : new Blob([await file.bytes()], { type: mimeType });
+  formData.append(fieldName, uploadFile, fileName);
 };
 
 const createProofFormData = async (order, proofUri) => {
