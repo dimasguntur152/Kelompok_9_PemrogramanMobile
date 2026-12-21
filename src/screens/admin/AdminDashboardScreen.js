@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Image,
   Modal,
@@ -39,6 +40,22 @@ const EMPTY_FORM = {
   label: '',
   image: '',
   status: 'active',
+};
+
+const parseOrderSequence = (order) => {
+  const id = String(order?.id || order?.orderNumber || '').replace(/^#/, '');
+  const match = id.match(/^TDJ-(\d+)$/i);
+  return match ? Number(match[1]) : -1;
+};
+
+const compareOrdersNewestFirst = (a, b) => {
+  const seqA = parseOrderSequence(a);
+  const seqB = parseOrderSequence(b);
+  if (seqA !== seqB) return seqB - seqA;
+  const timeA = a?.createdAt ? new Date(a.createdAt).getTime() : 0;
+  const timeB = b?.createdAt ? new Date(b.createdAt).getTime() : 0;
+  if (timeA !== timeB) return timeB - timeA;
+  return String(b?.id || '').localeCompare(String(a?.id || ''));
 };
 
 const AdminDashboardScreen = () => {
@@ -79,6 +96,7 @@ const AdminDashboardScreen = () => {
   const [paymentDecisionLoading, setPaymentDecisionLoading] = useState(false);
   const [rejectionReason, setRejectionReason] = useState('');
   const [orderDetailsOrder, setOrderDetailsOrder] = useState(null);
+  const isFetchingOrdersRef = useRef(false);
 
   useEffect(() => {
     loadMenus({ demoDelayMs: 0 });
@@ -88,6 +106,8 @@ const AdminDashboardScreen = () => {
     if (activeSection !== 'orders') return undefined;
     let active = true;
     const refresh = async () => {
+      if (isFetchingOrdersRef.current) return;
+      isFetchingOrdersRef.current = true;
       try {
         const result = await fetchAdminOrders();
         if (active) {
@@ -97,14 +117,19 @@ const AdminDashboardScreen = () => {
       } catch (error) {
         if (active) setOrdersError(error.message || 'Daftar pesanan gagal dimuat.');
       } finally {
+        isFetchingOrdersRef.current = false;
         if (active) setOrdersLoading(false);
       }
     };
     refresh();
     const intervalId = setInterval(refresh, 6000);
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') refresh();
+    });
     return () => {
       active = false;
       clearInterval(intervalId);
+      appStateSub.remove();
     };
   }, [activeSection]);
 
@@ -135,11 +160,13 @@ const AdminDashboardScreen = () => {
   const filteredMenus = menuData.filter((menu) =>
     `${menu.name} ${menu.category}`.toLowerCase().includes(menuQuery.trim().toLowerCase())
   );
-  const filteredOrders = orders.filter((order) =>
-    `${order.orderNumber || order.id} ${order.customerName || ''} ${order.userEmail || ''}`
-      .toLowerCase()
-      .includes(orderQuery.trim().toLowerCase())
-  );
+  const filteredOrders = orders
+    .filter((order) =>
+      `${order.orderNumber || order.id} ${order.customerName || ''} ${order.userEmail || ''}`
+        .toLowerCase()
+        .includes(orderQuery.trim().toLowerCase())
+    )
+    .sort(compareOrdersNewestFirst);
 
   const changeForm = (key, value) => {
     setForm((previous) => ({ ...previous, [key]: value }));
@@ -217,6 +244,7 @@ const AdminDashboardScreen = () => {
       const updated = await updateAdminOrder(order.id, updates);
       setOrders((previous) => previous.map((item) => item.id === order.id ? updated : item));
       if (selectedOrder?.id === order.id) setSelectedOrder(updated);
+      if (orderDetailsOrder?.id === order.id) setOrderDetailsOrder(updated);
     } catch (error) {
       setOrdersError(error.message || 'Pesanan gagal diperbarui.');
     }

@@ -11,6 +11,9 @@
     "preview": {
       "environment": "preview",
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://packaging-forsaken-monkey.abasthan.app"
+      },
       "android": {
         "buildType": "apk"
       }
@@ -18,6 +21,9 @@
     "production": {
       "environment": "production",
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://packaging-forsaken-monkey.abasthan.app"
+      },
       "android": {
         "buildType": "apk"
       }

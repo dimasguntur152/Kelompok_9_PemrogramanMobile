@@ -25,6 +25,7 @@ const buildPoolConfig = () => {
     connectionLimit: parseInt(process.env.DB_CONNECTION_LIMIT || '10', 10),
     queueLimit: 0,
     charset: 'utf8mb4',
+    timezone: 'Z',
     connectTimeout: parseInt(process.env.DB_CONNECT_TIMEOUT_MS || '10000', 10),
     enableKeepAlive: true,
   };

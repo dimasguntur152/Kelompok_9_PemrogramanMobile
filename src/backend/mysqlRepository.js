@@ -6,6 +6,73 @@ const toIsoString = (value) => {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 };
 
+const WIB_PARTS_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+const UTC_PARTS_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'UTC',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+const getDateParts = (formatter, date) => {
+  const parts = {};
+  for (const part of formatter.formatToParts(date)) {
+    if (part.type !== 'literal') parts[part.type] = part.value;
+  }
+  return parts;
+};
+
+// Legacy rows written before UTC standardization (TDJ-001..TDJ-015 from local XAMPP /
+// WIB Node backend without timezone: 'Z') stored created_at as WIB wall-clock.
+// Also guard any row where created_at is >60s ahead of TiDB UTC updated_at.
+const LEGACY_WIB_ORDER_CUTOFF_NUM = 15;
+
+const isLegacyWibCreatedAt = (orderId, createdAtIso, updatedAtIso) => {
+  if (typeof orderId === 'string') {
+    const match = orderId.match(/^TDJ-(\d+)$/);
+    if (match && Number(match[1]) <= LEGACY_WIB_ORDER_CUTOFF_NUM) {
+      return true;
+    }
+  }
+  if (!createdAtIso || !updatedAtIso) return false;
+  const createdMs = new Date(createdAtIso).getTime();
+  const updatedMs = new Date(updatedAtIso).getTime();
+  if (Number.isNaN(createdMs) || Number.isNaN(updatedMs)) return false;
+  return createdMs - updatedMs > 60_000;
+};
+
+const formatOrderDateWib = (orderId, createdAtIso, updatedAtIso) => {
+  if (!createdAtIso) return '';
+  const date = new Date(createdAtIso);
+  if (Number.isNaN(date.getTime())) return '';
+  const formatter = isLegacyWibCreatedAt(orderId, createdAtIso, updatedAtIso)
+    ? UTC_PARTS_FORMATTER
+    : WIB_PARTS_FORMATTER;
+  const p = getDateParts(formatter, date);
+  return `${p.day}/${p.month}/${p.year}, ${p.hour}.${p.minute}.${p.second} WIB`;
+};
+
+const formatMessageTimeWib = (createdAtIso) => {
+  const date = createdAtIso ? new Date(createdAtIso) : new Date();
+  if (Number.isNaN(date.getTime())) return '';
+  const p = getDateParts(WIB_PARTS_FORMATTER, date);
+  return `${p.hour}:${p.minute}`;
+};
+
 const parseJson = (value) => {
   if (value === null || value === undefined || value === '') return null;
   if (typeof value !== 'string') return value;
@@ -41,6 +108,7 @@ const mapUser = (row) => ({
 
 const mapOrderRow = (row) => {
   const createdAt = toIsoString(row.created_at);
+  const updatedAt = toIsoString(row.updated_at);
   return {
     id: String(row.id),
     orderNumber: row.order_number,
@@ -48,7 +116,7 @@ const mapOrderRow = (row) => {
     clientRequestId: row.client_request_id || undefined,
     userEmail: row.customer_email || '',
     customerName: row.customer_name || '',
-    date: createdAt ? new Date(createdAt).toLocaleString('id-ID') : '',
+    date: formatOrderDateWib(row.id, createdAt, updatedAt),
     status: row.status,
     paymentStatus: row.payment_status,
     method: row.method,
@@ -64,7 +132,7 @@ const mapOrderRow = (row) => {
     paymentRejectionReason: row.payment_rejection_reason || null,
     completionNotified: Boolean(row.completion_notified),
     createdAt,
-    updatedAt: toIsoString(row.updated_at),
+    updatedAt,
   };
 };
 
@@ -78,12 +146,11 @@ const mapOrderItem = (row) => ({
 
 const mapOrderMessage = (row) => {
   const createdAt = toIsoString(row.created_at);
-  const date = createdAt ? new Date(createdAt) : new Date();
   return {
     id: String(row.id),
     sender: row.sender_role,
     text: row.message,
-    time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+    time: formatMessageTimeWib(createdAt),
     createdAt,
   };
 };
@@ -158,7 +225,13 @@ const getOrder = async (identifier, connection = dbPool) => {
 
 const listOrders = async (userId, connection = dbPool) => {
   const [rows] = await connection.query(
-    'SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC',
+    `SELECT * FROM orders
+     WHERE user_id = ?
+     ORDER BY
+       CASE WHEN id REGEXP '^TDJ-[0-9]+$' THEN 0 ELSE 1 END,
+       CAST(SUBSTRING(id, 5) AS UNSIGNED) DESC,
+       created_at DESC,
+       id DESC`,
     [String(userId)]
   );
   return loadOrderRows(rows, connection);
@@ -166,7 +239,12 @@ const listOrders = async (userId, connection = dbPool) => {
 
 const listAdminOrders = async (connection = dbPool) => {
   const [rows] = await connection.query(
-    'SELECT * FROM orders ORDER BY created_at DESC, id DESC'
+    `SELECT * FROM orders
+     ORDER BY
+       CASE WHEN id REGEXP '^TDJ-[0-9]+$' THEN 0 ELSE 1 END,
+       CAST(SUBSTRING(id, 5) AS UNSIGNED) DESC,
+       created_at DESC,
+       id DESC`
   );
   return loadOrderRows(rows, connection);
 };

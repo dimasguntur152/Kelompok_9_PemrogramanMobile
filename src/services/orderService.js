@@ -124,7 +124,10 @@ export const resubmitPaymentProof = async (orderId, proofUri) => {
 };
 
 export const fetchAdminOrders = async () => {
-  const response = await authenticatedFetch('/api/admin/orders');
+  const response = await authenticatedFetch('/api/admin/orders', {
+    cache: 'no-store',
+    headers: { 'Cache-Control': 'no-cache' },
+  });
   const payload = await readResponse(response, 'Daftar pesanan gagal dimuat.');
   return Array.isArray(payload.data) ? payload.data : [];
 };
@@ -163,7 +166,10 @@ export const decideAdminPayment = async (orderId, decision, reason = '') => {
 };
 
 export const fetchCustomerOrders = async () => {
-  const response = await authenticatedFetch('/orders');
+  const response = await authenticatedFetch('/orders', {
+    cache: 'no-store',
+    headers: { 'Cache-Control': 'no-cache' },
+  });
   const payload = await readResponse(response, 'Riwayat pesanan gagal dimuat.');
   return Array.isArray(payload.data) ? payload.data : [];
 };
@@ -187,7 +193,10 @@ export const updateAdminOrder = async (orderId, updates) => {
 };
 
 export const fetchOrderMessages = async (orderId) => {
-  const response = await authenticatedFetch(`/orders/${encodeURIComponent(orderId)}/messages`);
+  const response = await authenticatedFetch(`/orders/${encodeURIComponent(orderId)}/messages`, {
+    cache: 'no-store',
+    headers: { 'Cache-Control': 'no-cache' },
+  });
   const payload = await readResponse(response, 'Percakapan gagal dimuat.');
   return Array.isArray(payload.data) ? payload.data : [];
 };

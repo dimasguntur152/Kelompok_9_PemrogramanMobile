@@ -532,7 +532,7 @@ module.exports = (router, config) => {
     return res.status(200).json({
       success: true,
       message: `Status pesanan ${order.orderNumber} berhasil diperbarui menjadi ${targetStatus}.`,
-      order,
+      order: publicOrder(order),
       notificationSent,
       notification,
     });
