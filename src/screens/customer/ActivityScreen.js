@@ -117,13 +117,6 @@ export const ActivityScreen = () => {
       contentContainerStyle={styles.contentContainer}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.headerInfoBlock}>
-        <Text style={styles.pageTitle}>Riwayat Pesanan</Text>
-        <Text style={styles.pageSubtitle}>
-          Pantau status pesanan aktif & riwayat pesanan sebelumnya
-        </Text>
-      </View>
-
       {orders.map((ord) => {
         const badge = getStatusBadge(ord.status);
         return (
@@ -223,20 +216,6 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 16,
     paddingBottom: 28,
-  },
-  headerInfoBlock: {
-    marginBottom: 14,
-  },
-  pageTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    letterSpacing: -0.3,
-  },
-  pageSubtitle: {
-    fontSize: 12,
-    color: colors.textMuted,
-    marginTop: 2,
   },
   orderCard: {
     backgroundColor: colors.surface,

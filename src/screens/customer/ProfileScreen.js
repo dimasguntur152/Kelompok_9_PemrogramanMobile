@@ -8,7 +8,6 @@ import {
   Modal,
   Image,
   ActivityIndicator,
-  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
@@ -18,10 +17,9 @@ import { CameraModal } from '../../components/CameraModal';
 import { uploadProfilePhoto } from '../../services/profilePhotoService';
 
 export const ProfileScreen = () => {
-  const { currentUser, userProfile, updateName, logout, profilePhoto, loadProfilePhoto, navigateTo } = useApp();
+  const { currentUser, userProfile, logout, profilePhoto, loadProfilePhoto, navigateTo } = useApp();
   const displayedProfilePhoto = profilePhoto || userProfile?.photo;
   const [activeModal, setActiveModal] = useState(null); // 'account' | 'help' | 'about' | 'logout' | null
-  const [nameDraft, setNameDraft] = useState(userProfile?.name || '');
   const [cameraModalVisible, setCameraModalVisible] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadStatusMessage, setUploadStatusMessage] = useState(null);
@@ -160,33 +158,9 @@ export const ProfileScreen = () => {
         <Text style={styles.userName}>
           {userProfile?.name || 'Civitas UMM'}
         </Text>
-        <View style={styles.nameEditor}>
-          <TextInput
-            style={styles.nameInput}
-            value={nameDraft}
-            onChangeText={setNameDraft}
-            placeholder="Nama baru"
-            accessibilityLabel="Nama profil"
-            returnKeyType="done"
-          />
-          <TouchableOpacity
-            style={styles.updateNameButton}
-            onPress={() => updateName(nameDraft)}
-            accessibilityRole="button"
-            accessibilityLabel="Simpan nama profil"
-          >
-            <Text style={styles.updateNameButtonText}>Simpan Nama</Text>
-          </TouchableOpacity>
-        </View>
         <Text style={styles.userEmail}>
           {userProfile?.email || currentUser?.email || 'civitas@umm.ac.id'}
         </Text>
-
-        <View style={styles.roleBadge}>
-          <Text style={styles.roleBadgeText}>
-            {currentUser?.role || 'Civitas Akademika • Kampus 3 UMM'}
-          </Text>
-        </View>
 
         {/* Upload Success Feedback Box */}
         {uploadStatusMessage ? (
@@ -411,21 +385,9 @@ export const ProfileScreen = () => {
                 {currentUser?.email || 'civitas@umm.ac.id'}
               </Text>
             </View>
-            <View style={styles.modalRow}>
-              <Text style={styles.modalLabel}>Status:</Text>
-              <Text style={styles.modalVal}>
-                {currentUser?.role || 'Civitas Akademika • Kampus 3 UMM'}
-              </Text>
-            </View>
-            <View style={styles.modalRow}>
+            <View style={[styles.modalRow, { borderBottomWidth: 0 }]}>
               <Text style={styles.modalLabel}>Kampus:</Text>
               <Text style={styles.modalVal}>Kampus 3 UMM Malang</Text>
-            </View>
-            <View style={[styles.modalRow, { borderBottomWidth: 0 }]}>
-              <Text style={styles.modalLabel}>Keamanan:</Text>
-              <Text style={[styles.modalVal, { color: colors.statusSuccess }]}>
-                Sesi Terenkripsi
-              </Text>
             </View>
           </View>
         </View>
@@ -691,52 +653,10 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginBottom: 4,
   },
-  nameEditor: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-    gap: 8,
-  },
-  nameInput: {
-    flex: 1,
-    minWidth: 0,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: colors.textPrimary,
-  },
-  updateNameButton: {
-    minHeight: 40,
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-  },
-  updateNameButtonText: {
-    color: colors.textInverse,
-    fontSize: 12,
-    fontWeight: '700',
-  },
   userEmail: {
     fontSize: 13,
     color: colors.textMuted,
     marginBottom: 10,
-  },
-  roleBadge: {
-    backgroundColor: '#FAF5EE',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#F3E8DC',
-  },
-  roleBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.accentDark,
   },
   menuSection: {
     backgroundColor: colors.surface,

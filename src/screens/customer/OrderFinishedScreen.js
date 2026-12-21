@@ -24,8 +24,8 @@ export const OrderFinishedScreen = () => {
     items: [{ name: 'Kopi Susu Mantap', quantity: 1, price: 13000 }],
   };
 
-  const handleBackToHome = () => {
-    navigateTo('beranda');
+  const handleBackToHistory = () => {
+    navigateTo('aktivitas');
   };
 
   return (
@@ -139,22 +139,22 @@ export const OrderFinishedScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Primary Action: Kembali ke Beranda */}
+      {/* Primary Action: Kembali ke Riwayat Pesanan */}
       <View style={styles.bottomBar}>
         <TouchableOpacity
-          style={styles.homeBtn}
-          onPress={handleBackToHome}
+          style={styles.historyBtn}
+          onPress={handleBackToHistory}
           activeOpacity={0.85}
           accessibilityRole="button"
-          accessibilityLabel="Kembali ke Beranda"
+          accessibilityLabel="Kembali ke Riwayat Pesanan"
         >
           <Ionicons
-            name="home"
+            name="arrow-back"
             size={18}
             color={colors.surface}
             style={{ marginRight: 8 }}
           />
-          <Text style={styles.homeBtnText}>Kembali ke Beranda</Text>
+          <Text style={styles.historyBtnText}>Kembali ke Riwayat Pesanan</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     width: '100%',
   },
-  homeBtn: {
+  historyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 5,
   },
-  homeBtnText: {
+  historyBtnText: {
     fontSize: 15,
     fontWeight: '700',
     color: colors.surface,

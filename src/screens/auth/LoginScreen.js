@@ -82,6 +82,7 @@ export const LoginScreen = () => {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+        <View style={styles.authContent}>
         {/* Brand Header */}
         <View style={styles.brandHeader}>
           <Image
@@ -267,7 +268,7 @@ export const LoginScreen = () => {
           </View>
         </View>
 
-        <Text style={styles.footerNote}>Kedai Tong Djajakarta • Kampus 3 UMM</Text>
+        </View>
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
@@ -287,10 +288,14 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: 20,
-    paddingTop: 36,
-    paddingBottom: 36,
+    paddingVertical: 24,
     flexGrow: 1,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  authContent: {
+    width: '100%',
+    maxWidth: 520,
   },
   brandHeader: {
     alignItems: 'center',
@@ -443,10 +448,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.primary,
-  },
-  footerNote: {
-    textAlign: 'center',
-    fontSize: 11,
-    color: colors.textMuted,
   },
 });

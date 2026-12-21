@@ -43,8 +43,16 @@ const KedaiMapViewComponent = ({
   showGeofence = true,
 }) => {
   const mapRef = useRef(null);
+  const webContainerRef = useRef(null);
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
-  const touchDistanceRef = useRef(null);
+  const [webCenter, setWebCenter] = useState(null);
+  const [webDragOffset, setWebDragOffset] = useState({ x: 0, y: 0 });
+  const [isWebDragging, setIsWebDragging] = useState(false);
+  const webRegionRef = useRef(null);
+  const pointerPointsRef = useRef(new Map());
+  const pinchDistanceRef = useRef(null);
+  const dragStartRegionRef = useRef(null);
+  const dragOffsetRef = useRef({ x: 0, y: 0 });
   const wheelDeltaRef = useRef(0);
 
   const hasValidCoords =
@@ -92,25 +100,40 @@ const KedaiMapViewComponent = ({
   }, [centerTarget, hasValidCoords, regionDeltas, userCoords]);
 
   const webRegion = useMemo(() => {
-    if (!mapSize.width || !mapSize.height) return region;
+    const centeredRegion = webCenter ? { ...region, ...webCenter } : region;
+    if (!mapSize.width || !mapSize.height) return centeredRegion;
 
-    const latitudeScale = Math.cos((region.latitude * Math.PI) / 180);
+    const latitudeScale = Math.cos((centeredRegion.latitude * Math.PI) / 180);
     const viewportAspect = mapSize.width / mapSize.height;
-    const longitudeSpan = region.longitudeDelta * latitudeScale;
-    const regionAspect = longitudeSpan / region.latitudeDelta;
+    const longitudeSpan = centeredRegion.longitudeDelta * latitudeScale;
+    const regionAspect = longitudeSpan / centeredRegion.latitudeDelta;
 
     if (regionAspect > viewportAspect) {
       return {
-        ...region,
+        ...centeredRegion,
         latitudeDelta: longitudeSpan / viewportAspect,
       };
     }
 
     return {
-      ...region,
-      longitudeDelta: (region.latitudeDelta * viewportAspect) / latitudeScale,
+      ...centeredRegion,
+      longitudeDelta: (centeredRegion.latitudeDelta * viewportAspect) / latitudeScale,
     };
-  }, [mapSize, region]);
+  }, [mapSize, region, webCenter]);
+
+  const commitWebPan = useCallback(() => {
+    const { x, y } = dragOffsetRef.current;
+    const startRegion = dragStartRegionRef.current || webRegionRef.current;
+    if (startRegion && mapSize.width > 0 && mapSize.height > 0 && (x !== 0 || y !== 0)) {
+      setWebCenter({
+        latitude: startRegion.latitude + (y * 2 * startRegion.latitudeDelta) / mapSize.height,
+        longitude: startRegion.longitude - (x * 2 * startRegion.longitudeDelta) / mapSize.width,
+      });
+    }
+    dragOffsetRef.current = { x: 0, y: 0 };
+    setWebDragOffset({ x: 0, y: 0 });
+    setIsWebDragging(false);
+  }, [mapSize]);
 
   // Keep the native map camera in sync with the derived region without duplicating prop state.
   useEffect(() => {
@@ -123,6 +146,7 @@ const KedaiMapViewComponent = ({
   const centerToUser = useCallback(() => {
     if (typeof userCoords?.latitude === 'number' && typeof userCoords?.longitude === 'number') {
       setCenterTarget('user');
+      setWebCenter(null);
       setRegionDeltas({
         latitudeDelta: 0.003,
         longitudeDelta: 0.003,
@@ -134,6 +158,7 @@ const KedaiMapViewComponent = ({
   // Arahkan kamera ke outlet Kedai Tong Djajakarta
   const centerToOutlet = useCallback(() => {
     setCenterTarget('outlet');
+    setWebCenter(null);
     setRegionDeltas({
       latitudeDelta: 0.003,
       longitudeDelta: 0.003,
@@ -154,49 +179,144 @@ const KedaiMapViewComponent = ({
     }));
   }, [centerTarget, hasValidCoords, region]);
 
+  const handleZoomRef = useRef(handleZoom);
+  const commitWebPanRef = useRef(commitWebPan);
+  useEffect(() => {
+    webRegionRef.current = webRegion;
+    handleZoomRef.current = handleZoom;
+    commitWebPanRef.current = commitWebPan;
+  }, [webRegion, handleZoom, commitWebPan]);
+
   const handleWebWheel = useCallback((event) => {
-    const nativeEvent = event.nativeEvent || event;
-    if (typeof nativeEvent.deltaY !== 'number' || nativeEvent.deltaY === 0) return;
-
     if (typeof event.preventDefault === 'function') event.preventDefault();
-    wheelDeltaRef.current += nativeEvent.deltaY;
-    if (Math.abs(wheelDeltaRef.current) < 80) return;
-
-    handleZoom(wheelDeltaRef.current < 0);
-    wheelDeltaRef.current = 0;
-  }, [handleZoom]);
-
-  const handleWebTouchStart = useCallback((event) => {
-    const touches = event.nativeEvent && event.nativeEvent.touches;
-    if (touches && touches.length === 2) {
-      const [first, second] = touches;
-      touchDistanceRef.current = Math.hypot(
-        first.pageX - second.pageX,
-        first.pageY - second.pageY
-      );
-    }
   }, []);
 
   const handleWebTouchMove = useCallback((event) => {
-    const touches = event.nativeEvent && event.nativeEvent.touches;
-    if (!touches || touches.length !== 2) return;
-
-    if (typeof event.preventDefault === 'function') event.preventDefault();
-    const [first, second] = touches;
-    const nextDistance = Math.hypot(
-      first.pageX - second.pageX,
-      first.pageY - second.pageY
-    );
-    const previousDistance = touchDistanceRef.current;
-
-    if (previousDistance !== null && Math.abs(nextDistance - previousDistance) >= 24) {
-      handleZoom(nextDistance > previousDistance);
-      touchDistanceRef.current = nextDistance;
+    const touches = event.nativeEvent?.touches;
+    if (touches?.length === 2 && typeof event.preventDefault === 'function') {
+      event.preventDefault();
     }
-  }, [handleZoom]);
+  }, []);
 
-  const handleWebTouchEnd = useCallback(() => {
-    touchDistanceRef.current = null;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    const mapElement = webContainerRef.current;
+    if (!mapElement?.addEventListener) return undefined;
+
+    const handleWheel = (event) => {
+      const deltaY = typeof event.deltaY === 'number'
+        ? event.deltaY
+        : typeof event.wheelDelta === 'number'
+          ? -event.wheelDelta
+          : 0;
+      if (!Number.isFinite(deltaY) || deltaY === 0) return;
+
+      if (event.cancelable) event.preventDefault();
+      const deltaMultiplier = event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? mapElement.clientHeight || 1
+          : 1;
+      wheelDeltaRef.current += deltaY * deltaMultiplier;
+      if (Math.abs(wheelDeltaRef.current) < 32) return;
+
+      handleZoomRef.current(wheelDeltaRef.current < 0);
+      wheelDeltaRef.current = 0;
+    };
+
+    const handlePointerDown = (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (event.target?.closest?.('button,[role="button"]')) return;
+      if (event.cancelable) event.preventDefault();
+      mapElement.setPointerCapture?.(event.pointerId);
+
+      const pointers = pointerPointsRef.current;
+      if (pointers.size === 0) {
+        dragStartRegionRef.current = webRegionRef.current;
+        dragOffsetRef.current = { x: 0, y: 0 };
+      }
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      if (pointers.size === 2) {
+        if (dragOffsetRef.current.x !== 0 || dragOffsetRef.current.y !== 0) {
+          commitWebPanRef.current();
+          dragStartRegionRef.current = webRegionRef.current;
+        }
+        const [first, second] = Array.from(pointers.values());
+        pinchDistanceRef.current = Math.hypot(first.x - second.x, first.y - second.y);
+      }
+    };
+
+    const handlePointerMove = (event) => {
+      const pointers = pointerPointsRef.current;
+      const previousPoint = pointers.get(event.pointerId);
+      if (!previousPoint) return;
+      if (event.cancelable) event.preventDefault();
+
+      const nextPoint = { x: event.clientX, y: event.clientY };
+      pointers.set(event.pointerId, nextPoint);
+      if (pointers.size === 1) {
+        const offset = {
+          x: dragOffsetRef.current.x + nextPoint.x - previousPoint.x,
+          y: dragOffsetRef.current.y + nextPoint.y - previousPoint.y,
+        };
+        dragOffsetRef.current = offset;
+        setWebDragOffset(offset);
+        if (Math.abs(offset.x) + Math.abs(offset.y) > 3) setIsWebDragging(true);
+        return;
+      }
+
+      if (pointers.size === 2) {
+        const [first, second] = Array.from(pointers.values());
+        const nextDistance = Math.hypot(first.x - second.x, first.y - second.y);
+        const previousDistance = pinchDistanceRef.current;
+        if (previousDistance !== null && Math.abs(nextDistance - previousDistance) >= 12) {
+          handleZoomRef.current(nextDistance > previousDistance);
+          pinchDistanceRef.current = nextDistance;
+        }
+      }
+    };
+
+    const handlePointerUp = (event) => {
+      const pointers = pointerPointsRef.current;
+      if (!pointers.has(event.pointerId)) return;
+      pointers.delete(event.pointerId);
+
+      if (pointers.size === 0) {
+        commitWebPanRef.current();
+        pinchDistanceRef.current = null;
+        return;
+      }
+      if (pointers.size === 1) {
+        dragStartRegionRef.current = webRegionRef.current;
+        dragOffsetRef.current = { x: 0, y: 0 };
+        setWebDragOffset({ x: 0, y: 0 });
+        setIsWebDragging(false);
+        pinchDistanceRef.current = null;
+        return;
+      }
+
+      const [first, second] = Array.from(pointers.values());
+      pinchDistanceRef.current = Math.hypot(first.x - second.x, first.y - second.y);
+    };
+
+    const handlePointerCancel = (event) => {
+      handlePointerUp(event);
+    };
+
+    mapElement.addEventListener('wheel', handleWheel, { passive: false });
+    mapElement.addEventListener('pointerdown', handlePointerDown, { passive: false });
+    mapElement.addEventListener('pointermove', handlePointerMove, { passive: false });
+    mapElement.addEventListener('pointerup', handlePointerUp);
+    mapElement.addEventListener('pointercancel', handlePointerCancel);
+
+    return () => {
+      mapElement.removeEventListener('wheel', handleWheel);
+      mapElement.removeEventListener('pointerdown', handlePointerDown);
+      mapElement.removeEventListener('pointermove', handlePointerMove);
+      mapElement.removeEventListener('pointerup', handlePointerUp);
+      mapElement.removeEventListener('pointercancel', handlePointerCancel);
+    };
   }, []);
 
   const markerPosition = useCallback((latitude, longitude) => ({
@@ -215,11 +335,15 @@ const KedaiMapViewComponent = ({
 
     return (
       <View
-        style={[styles.mapContainer, styles.webMapInteraction, containerStyle]}
+        ref={webContainerRef}
+        style={[
+          styles.mapContainer,
+          styles.webMapInteraction,
+          isWebDragging && styles.webMapDragging,
+          containerStyle,
+        ]}
         onWheel={handleWebWheel}
-        onTouchStart={handleWebTouchStart}
         onTouchMove={handleWebTouchMove}
-        onTouchEnd={handleWebTouchEnd}
         onLayout={(event) => {
           const { width, height } = event.nativeEvent.layout;
           setMapSize((previous) => previous.width === width && previous.height === height ? previous : { width, height });
@@ -232,29 +356,36 @@ const KedaiMapViewComponent = ({
           </View>
         )}
 
-        <iframe
-          title="Peta Kedai Tong Djajakarta"
-          src={osmUrl}
-          style={styles.webIframe}
-          loading="lazy"
-        />
+        <View
+          style={[
+            styles.webMapSurface,
+            { transform: [{ translateX: webDragOffset.x }, { translateY: webDragOffset.y }] },
+          ]}
+        >
+          <iframe
+            title="Peta Kedai Tong Djajakarta"
+            src={osmUrl}
+            style={styles.webIframe}
+            loading="lazy"
+          />
 
-        {mapSize.width > 0 && hasValidCoords ? (
-          <View
-            style={[styles.webMapMarker, markerPosition(userCoords.latitude, userCoords.longitude)]}
-            accessibilityLabel="Lokasi customer"
-          >
-            <Ionicons name="person" size={14} color="#2563EB" />
-          </View>
-        ) : null}
-        {mapSize.width > 0 ? (
-          <View
-            style={[styles.webMapMarker, styles.webOutletMarker, markerPosition(KEDAI_OUTLET_LOCATION.latitude, KEDAI_OUTLET_LOCATION.longitude)]}
-            accessibilityLabel="Lokasi Kedai Tong Djajakarta"
-          >
-            <Ionicons name="cafe" size={14} color={colors.primary} />
-          </View>
-        ) : null}
+          {mapSize.width > 0 && hasValidCoords ? (
+            <View
+              style={[styles.webMapMarker, markerPosition(userCoords.latitude, userCoords.longitude)]}
+              accessibilityLabel="Lokasi customer"
+            >
+              <Ionicons name="person" size={14} color="#2563EB" />
+            </View>
+          ) : null}
+          {mapSize.width > 0 ? (
+            <View
+              style={[styles.webMapMarker, styles.webOutletMarker, markerPosition(KEDAI_OUTLET_LOCATION.latitude, KEDAI_OUTLET_LOCATION.longitude)]}
+              accessibilityLabel="Lokasi Kedai Tong Djajakarta"
+            >
+              <Ionicons name="cafe" size={14} color={colors.primary} />
+            </View>
+          ) : null}
+        </View>
 
         {/* Floating Controls Overlay */}
         <View style={styles.controlsOverlay}>
@@ -509,8 +640,19 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     pointerEvents: 'none',
   },
+  webMapSurface: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   webMapInteraction: {
     touchAction: 'none',
+    cursor: 'grab',
+  },
+  webMapDragging: {
+    cursor: 'grabbing',
   },
   webMapMarker: {
     position: 'absolute',

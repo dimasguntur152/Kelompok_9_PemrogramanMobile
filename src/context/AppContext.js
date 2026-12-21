@@ -45,6 +45,7 @@ export const AppProvider = ({ children }) => {
   const [currentScreen, setCurrentScreen] = useState('login');
   const [activeTab, setActiveTab] = useState('beranda'); // 'beranda' | 'aktivitas' | 'profil'
   const [screenStack, setScreenStack] = useState(['login']);
+  const [homeMenuScrollRequested, setHomeMenuScrollRequested] = useState(false);
 
   // Category Filter State (Active Category for Menu)
   const [selectedCategory, setSelectedCategory] = useState('Semua');
@@ -348,6 +349,10 @@ export const AppProvider = ({ children }) => {
     fetchMenuData(requestId);
   }, [fetchMenuData]);
 
+  const clearHomeMenuScrollRequest = useCallback(() => {
+    setHomeMenuScrollRequested(false);
+  }, []);
+
   // Navigation helpers with Security Guards
   const navigateTo = useCallback((screen, params = {}) => {
     if (params.orderId) {
@@ -356,6 +361,9 @@ export const AppProvider = ({ children }) => {
     if (params.category) {
       setSelectedCategory(params.category);
     }
+    if (screen !== 'beranda') {
+      setHomeMenuScrollRequested(false);
+    }
 
     const currentAuth = authStateRef.current;
     const isAdmin = currentUserRef.current?.role === 'admin';
@@ -363,12 +371,14 @@ export const AppProvider = ({ children }) => {
 
     // Security Guard: unauthenticated users cannot access main application screens
     if (currentAuth !== 'AUTHENTICATED' && !['login', 'register'].includes(screen)) {
+      setHomeMenuScrollRequested(false);
       setCurrentScreen('login');
       setScreenStack(['login']);
       return;
     }
 
     if (screen === 'admin_dashboard' && !isAdmin) {
+      setHomeMenuScrollRequested(false);
       setCurrentScreen('beranda');
       setActiveTab('beranda');
       setScreenStack(['beranda']);
@@ -376,6 +386,7 @@ export const AppProvider = ({ children }) => {
     }
 
     if (isAdmin && !adminScreens.includes(screen) && !['login', 'register'].includes(screen)) {
+      setHomeMenuScrollRequested(false);
       setCurrentScreen('admin_dashboard');
       setScreenStack(['admin_dashboard']);
       return;
@@ -389,6 +400,10 @@ export const AppProvider = ({ children }) => {
       setScreenStack([landingScreen]);
       return;
     }
+
+    setHomeMenuScrollRequested(
+      screen === 'beranda' && params.scrollToMenu === true
+    );
 
     if (['beranda', 'aktivitas', 'profil'].includes(screen)) {
       setActiveTab(screen);
@@ -489,6 +504,8 @@ export const AppProvider = ({ children }) => {
   }, [handleNotificationNavigation]);
 
   const goBack = useCallback(() => {
+    setHomeMenuScrollRequested(false);
+
     // If not authenticated, navigation history is strictly confined to login/register
     if (authStateRef.current !== 'AUTHENTICATED') {
       setCurrentScreen('login');
@@ -524,6 +541,8 @@ export const AppProvider = ({ children }) => {
 
   // Switch tab directly (only accessible when authenticated)
   const switchTab = useCallback((tabName) => {
+    setHomeMenuScrollRequested(false);
+
     if (authStateRef.current !== 'AUTHENTICATED') {
       setCurrentScreen('login');
       setScreenStack(['login']);
@@ -806,6 +825,8 @@ export const AppProvider = ({ children }) => {
       navigateTo,
       goBack,
       switchTab,
+      homeMenuScrollRequested,
+      clearHomeMenuScrollRequest,
       // Menu state dari REST API
       menuData,
       menuLoading,
@@ -867,6 +888,8 @@ export const AppProvider = ({ children }) => {
       navigateTo,
       goBack,
       switchTab,
+      homeMenuScrollRequested,
+      clearHomeMenuScrollRequest,
       menuData,
       menuLoading,
       menuError,

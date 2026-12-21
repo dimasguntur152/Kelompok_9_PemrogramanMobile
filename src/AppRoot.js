@@ -198,6 +198,7 @@ export const AppRoot = () => {
     activeOrder,
     authState,
     currentUser,
+    userProfile,
     latestInAppNotification,
     dismissInAppNotification,
     handleNotificationNavigation,
@@ -320,6 +321,7 @@ export const AppRoot = () => {
               subtitle={subtitle}
               showBack={showBack}
               isHomeHeader={isHomeHeader}
+              userName={userProfile?.name}
               goBack={goBack}
               navigateTo={navigateTo}
             />

@@ -35,7 +35,7 @@ export const CartScreen = () => {
         </Text>
         <TouchableOpacity
           style={styles.emptyBtn}
-          onPress={() => navigateTo('menu')}
+          onPress={() => navigateTo('beranda', { category: 'Semua', scrollToMenu: true })}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel="Lihat Menu"

@@ -16,6 +16,11 @@ import { formatRupiah } from '../../data/mockData';
 import { pickImageAssetFromGallery } from '../../utils/imagePicker';
 import { resubmitPaymentProof } from '../../services/orderService';
 
+const QRIS_SOURCE_WIDTH = 672;
+const QRIS_SOURCE_HEIGHT = 1454;
+const QRIS_CROP_TOP = 420;
+const QRIS_CROP_HEIGHT = 860;
+
 export const PaymentScreen = () => {
   const {
     currentScreen,
@@ -35,12 +40,19 @@ export const PaymentScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const requestId = useRef(null);
+  const scrollViewRef = useRef(null);
+  const uploadSectionOffset = useRef(0);
 
   const items = isRetry ? (activeOrder?.items || []) : cartItems;
   const subtotal = isRetry ? Number(activeOrder?.subtotal || 0) : cartSubtotal;
   const deliveryFee = isRetry ? Number(activeOrder?.deliveryFee || 0) : currentDeliveryFee;
   const total = isRetry ? Number(activeOrder?.total || 0) : cartGrandTotal;
   const maxContentWidth = Math.min(Math.max(width - 24, 280), 760);
+  const qrisImageWidth = Math.min(Math.max(width - 88, 1), 330);
+  const qrisScale = qrisImageWidth / QRIS_SOURCE_WIDTH;
+  const qrisImageHeight = QRIS_SOURCE_HEIGHT * qrisScale;
+  const qrisCropHeight = QRIS_CROP_HEIGHT * qrisScale;
+  const qrisCropOffset = QRIS_CROP_TOP * qrisScale;
 
   const handleSelectProof = async () => {
     const imageAsset = await pickImageAssetFromGallery({ allowsEditing: false });
@@ -54,6 +66,7 @@ export const PaymentScreen = () => {
     if (isSubmitting) return;
     if (!proofAsset) {
       setPaymentError('Pilih screenshot atau foto bukti pembayaran terlebih dahulu.');
+      scrollViewRef.current?.scrollTo({ y: uploadSectionOffset.current, animated: true });
       return;
     }
     if (isRetry && !activeOrder?.id) {
@@ -86,6 +99,7 @@ export const PaymentScreen = () => {
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scrollArea}
         contentContainerStyle={[styles.scrollContent, { maxWidth: maxContentWidth }]}
         showsVerticalScrollIndicator={false}
@@ -100,12 +114,26 @@ export const PaymentScreen = () => {
         <View style={styles.qrisCard}>
           <Text style={styles.merchantName}>KEDAI TONG DJAJAKARTA</Text>
           <Text style={styles.merchantLocation}>GKB 2 Basement • Kampus 3 UMM</Text>
-          <Image
-            source={require('../../../assets/qris-kedai.png')}
-            style={[styles.qrisImage, { width: Math.min(width - 88, 330), height: Math.min(width - 88, 330) }]}
-            resizeMode="contain"
-            accessibilityLabel="QRIS resmi Kedai Tong Djajakarta"
-          />
+          <View
+            style={[
+              styles.qrisImageViewport,
+              { width: qrisImageWidth, height: qrisCropHeight },
+            ]}
+          >
+            <Image
+              source={require('../../../assets/qris-kedai.png')}
+              style={[
+                styles.qrisImage,
+                {
+                  width: qrisImageWidth,
+                  height: qrisImageHeight,
+                  top: -qrisCropOffset,
+                },
+              ]}
+              resizeMode="contain"
+              accessibilityLabel="QRIS resmi Kedai Tong Djajakarta"
+            />
+          </View>
           <Text style={styles.qrFooterText}>
             Pastikan nama merchant dan nominal sesuai sebelum menyelesaikan pembayaran.
           </Text>
@@ -150,7 +178,12 @@ export const PaymentScreen = () => {
           <Text style={styles.instructionText}>3. Setelah berhasil, unggah bukti pembayaran di bawah.</Text>
         </View>
 
-        <View style={styles.uploadCard}>
+        <View
+          style={styles.uploadCard}
+          onLayout={(event) => {
+            uploadSectionOffset.current = event.nativeEvent.layout.y;
+          }}
+        >
           <Text style={styles.summaryTitle}>Bukti Pembayaran</Text>
           <Text style={styles.uploadHint}>
             Unggah screenshot atau foto transaksi. Format JPG, PNG, atau WEBP, maksimal 5 MB.
@@ -216,7 +249,13 @@ const styles = StyleSheet.create({
   },
   merchantName: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', textAlign: 'center' },
   merchantLocation: { color: colors.textMuted, fontSize: 12, marginTop: 3, textAlign: 'center' },
-  qrisImage: { maxWidth: '100%', marginVertical: 12, borderRadius: 8 },
+  qrisImageViewport: {
+    maxWidth: '100%',
+    overflow: 'hidden',
+    borderRadius: 8,
+    marginVertical: 12,
+  },
+  qrisImage: { position: 'absolute', left: 0 },
   qrFooterText: { color: colors.textMuted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   summaryCard: {
     backgroundColor: colors.surface,

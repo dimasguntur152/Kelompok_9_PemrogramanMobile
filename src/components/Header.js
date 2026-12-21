@@ -15,6 +15,7 @@ const HeaderComponent = ({
   subtitle,
   showBack = false,
   isHomeHeader = false,
+  userName,
   rightAction,
   goBack,
 }) => {
@@ -29,14 +30,12 @@ const HeaderComponent = ({
             accessibilityLabel="Logo Kedai Tong Djajakarta"
           />
           <View style={styles.homeTitleContainer}>
-            <Text style={styles.brandTitleText}>Kedai Tong Djajakarta</Text>
-          </View>
-        </View>
-
-        <View style={styles.homeRightRow}>
-          <View style={styles.badgeContainer}>
-            <View style={styles.badgeDot} />
-            <Text style={styles.badgeText}>Kedai Buka</Text>
+            <Text style={styles.brandTitleText} numberOfLines={1}>
+              Kedai Tong Djajakarta
+            </Text>
+            <Text style={styles.greetingText} numberOfLines={1}>
+              Halo, {userName || 'Tong Family'}
+            </Text>
           </View>
         </View>
       </View>
@@ -95,6 +94,8 @@ const styles = StyleSheet.create({
   homeLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    minWidth: 0,
   },
   logo: {
     width: 44,
@@ -104,12 +105,14 @@ const styles = StyleSheet.create({
   },
   homeTitleContainer: {
     justifyContent: 'center',
+    flexShrink: 1,
   },
   greetingText: {
     fontSize: 12,
     fontWeight: '500',
     color: colors.accent,
     letterSpacing: 0.3,
+    marginTop: 2,
   },
   brandTitleText: {
     fontSize: 16,
@@ -117,33 +120,6 @@ const styles = StyleSheet.create({
     color: colors.primary,
     letterSpacing: -0.2,
   },
-  homeRightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  badgeContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.statusSuccessBg,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#C8E6C9',
-  },
-  badgeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.statusSuccess,
-    marginRight: 5,
-  },
-  badgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.statusSuccess,
-  },
-
   container: {
     flexDirection: 'row',
     alignItems: 'center',

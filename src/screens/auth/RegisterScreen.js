@@ -102,21 +102,7 @@ export const RegisterScreen = () => {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Navigation Row */}
-        <View style={styles.topNavRow}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigateTo('login')}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke halaman Masuk"
-          >
-            <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.topNavTitle}>Daftar Akun Baru</Text>
-          <View style={{ width: 36 }} />
-        </View>
-
+        <View style={styles.authContent}>
         {/* Brand Header */}
         <View style={styles.brandHeader}>
           <Image
@@ -410,6 +396,7 @@ export const RegisterScreen = () => {
             </TouchableOpacity>
           </View>
         </View>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -428,27 +415,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 40,
-  },
-  topNavRow: {
-    flexDirection: 'row',
+    flexGrow: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
   },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topNavTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.textPrimary,
+  authContent: {
+    width: '100%',
+    maxWidth: 520,
   },
   brandHeader: {
     alignItems: 'center',

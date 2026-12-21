@@ -41,11 +41,10 @@ async function runFlowTests() {
 
     assert(
       currentScreen === 'beranda' && activeTab === 'beranda',
-      'TEST 2: Beranda aktif dengan header brand Kedai Tong Djajakarta (NO search bar, NO hamburger)'
+      'TEST 2: Halaman Beranda aktif dan siap menampilkan katalog menu'
     );
 
-    // TEST 3: Category filtering from Beranda to Menu
-    // User clicks 'Kopi' on Beranda
+    // TEST 3: Category filtering on Beranda
     function navigateTo(screen, params = {}) {
       if (params.category) {
         selectedCategory = params.category;
@@ -59,10 +58,10 @@ async function runFlowTests() {
       currentScreen = screen;
     }
 
-    navigateTo('menu', { category: 'Kopi' });
+    selectedCategory = 'Kopi';
     assert(
-      currentScreen === 'menu' && selectedCategory === 'Kopi',
-      'TEST 3A: Klik kategori Kopi di Beranda membuka Menu dengan kategori Kopi aktif'
+      currentScreen === 'beranda' && selectedCategory === 'Kopi',
+      'TEST 3A: Filter Kopi pada Beranda aktif tanpa berpindah halaman'
     );
 
     // Filter menu items by Kopi
@@ -75,7 +74,7 @@ async function runFlowTests() {
       'TEST 3B: Menu Kopi terfilter dengan benar (11 menu kopi dari Kedai Tong Djajakarta)'
     );
 
-    // User switches to Non-Kopi on Menu directly without returning to Beranda
+    // User switches the Beranda filter to Non-Kopi
     selectedCategory = 'Non-Kopi';
     filteredMenu = INITIAL_MENU.filter(
       (item) => selectedCategory === 'Semua' || item.category === selectedCategory
@@ -83,7 +82,7 @@ async function runFlowTests() {
     const allAreNonKopi = filteredMenu.every((item) => item.category === 'Non-Kopi');
     assert(
       filteredMenu.length === 15 && allAreNonKopi,
-      'TEST 3C: User dapat berpindah ke Non-Kopi langsung di Menu (15 menu non-kopi)'
+      'TEST 3C: Filter Non-Kopi pada Beranda menampilkan 15 menu'
     );
 
     // TEST 4: Popular Drinks Verification
@@ -155,7 +154,7 @@ async function runFlowTests() {
         activeTab === 'beranda' &&
         screenStack.length === 1 &&
         screenStack[0] === 'beranda',
-      'TEST 8B: Tombol Kembali ke Beranda berhasil mereset navigasi ke Beranda (carousel, categories, popular drinks, owner story aktif)'
+      'TEST 8B: Tombol Kembali ke Beranda mereset navigasi ke carousel dan daftar menu'
     );
 
     // TEST 9: Activity tab displays orders
