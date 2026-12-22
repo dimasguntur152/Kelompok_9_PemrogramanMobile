@@ -56,6 +56,14 @@
           "color": "#7A431D"
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class androidx.work.** { *; }\n-keep class * extends androidx.work.ListenableWorker { *; }\n-keep class * extends androidx.room.RoomDatabase { *; }\n-keep class androidx.room.** { *; }\n-keep class androidx.startup.** { *; }\n-keep class * implements androidx.startup.Initializer { *; }\n-keep class * implements androidx.sqlite.db.SupportSQLiteOpenHelper { *; }"
+          }
+        }
+      ],
       "expo-status-bar"
     ],
     "extra": {
