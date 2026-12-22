@@ -6,6 +6,10 @@ module.exports = ({ config }) => {
 
   return {
     ...config,
+    extra: {
+      ...config.extra,
+      hasGoogleMapsApiKey: Boolean(googleMapsApiKey),
+    },
     android: {
       ...config.android,
       ...(googleMapsApiKey

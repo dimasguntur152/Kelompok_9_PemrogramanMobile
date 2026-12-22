@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { File } from 'expo-file-system';
 import { getItem } from './secureStoreService';
 import { getBaseUrl } from './menuService';
 
@@ -115,31 +116,61 @@ export const uploadProfilePhoto = async (photoSource) => {
 
     const formData = new FormData();
     const sourceUri = typeof photoSource === 'string' ? photoSource : (photoSource?.uri || photoSource);
+    const mimeType =
+      typeof photoSource === 'object' && photoSource?.mimeType === 'image/png'
+        ? 'image/png'
+        : typeof sourceUri === 'string' && /\.png(\?|$)/i.test(sourceUri)
+          ? 'image/png'
+          : 'image/jpeg';
+    const fileName = mimeType === 'image/png' ? 'profile_photo.png' : 'profile_photo.jpg';
 
     if (Platform.OS === 'web') {
       if (photoSource instanceof Blob) {
-        formData.append('photo', photoSource, 'profile_photo.jpg');
+        formData.append('photo', photoSource, fileName);
       } else if (typeof sourceUri === 'string') {
         const res = await fetch(sourceUri);
         const blob = await res.blob();
-        formData.append('photo', blob, 'profile_photo.jpg');
+        const uploadBlob = blob.type === mimeType ? blob : blob.slice(0, blob.size, mimeType);
+        formData.append('photo', uploadBlob, fileName);
       }
     } else {
-      // React Native Mobile
-      formData.append('photo', {
-        uri: typeof sourceUri === 'string' ? sourceUri : sourceUri?.uri,
-        name: 'profile_photo.jpg',
-        type: 'image/jpeg',
-      });
+      // React Native 0.88 / Expo SDK 58: gunakan File / Blob dari expo-file-system
+      // karena objek literal { uri, name, type } melempar "Unsupported FormDataPart implementation".
+      const localUri = typeof sourceUri === 'string' ? sourceUri : sourceUri?.uri;
+      if (!localUri) {
+        return {
+          success: false,
+          title: 'Foto Tidak Dapat Dibaca',
+          message: 'File foto profil tidak ditemukan. Silakan ambil ulang foto.',
+        };
+      }
+      const file = new File(localUri);
+      const uploadFile = file.type === mimeType
+        ? file
+        : new Blob([await file.bytes()], { type: mimeType });
+      formData.append('photo', uploadFile, fileName);
     }
 
-    const response = await fetch(`${getBaseUrl()}/profile/photo`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: formData,
-    });
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => {
+      try {
+        controller.abort();
+      } catch {}
+    }, 45000) : null;
+
+    let response;
+    try {
+      response = await fetch(`${getBaseUrl()}/profile/photo`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
 
     let data = {};
     try {
