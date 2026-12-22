@@ -426,7 +426,7 @@ const KedaiMapViewComponent = ({
   // ========================================================
   // RENDER WEB / FALLBACK INTERACTIVE MAP
   // ========================================================
-  if (Platform.OS === 'web' || !MapView) {
+  if (Platform.OS === 'web') {
     const centerLat = webRegion.latitude;
     const centerLon = webRegion.longitude;
     // URL peta interaktif OpenStreetMap untuk web
